@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, Cookie, MessageSquareText, Zap } from "lucide-react";
+import { ArrowDown, Cookie, MessageSquareText, Radio, Zap } from "lucide-react";
 import { INITIAL_MATCHES } from "@/data/mockMatches";
 import { CRICSHEET_MATCHES } from "@/data/cricsheetMatches";
 import cricsheetStats from "@/data/cricsheetStats.json";
 import { CURATED_STANDINGS } from "@/data/standings";
 import { getPlayerProfile } from "@/data/playerProfiles";
-import { advanceSimulatedMatch } from "@/lib/matchEngine";
 import type { ArchiveViewMode } from "@/lib/seriesGrouper";
+import { matchMatchesFavorite, type UserProfile } from "@/lib/geoDefaults";
 import {
   getCachedData,
   getCookieConsent,
@@ -36,6 +36,7 @@ import { PlayerModal } from "./PlayerModal";
 import { AlertsModal } from "./AlertsModal";
 import { ArchiveExplorer } from "./ArchiveExplorer";
 import { CookieBanner } from "./CookieBanner";
+import { OnboardingModal } from "./OnboardingModal";
 
 export function PulsePitchApp() {
   const [matches, setMatches] = useState<Match[]>([...INITIAL_MATCHES, ...CRICSHEET_MATCHES]);
@@ -48,6 +49,15 @@ export function PulsePitchApp() {
   const [archiveExternalQuery, setArchiveExternalQuery] = useState<string | null>(null);
   const [cookieConsent, setCookieConsentState] = useState<CookieConsent>(null);
   const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [detectedCountry, setDetectedCountry] = useState({
+    countryCode: "IN",
+    countryName: "India",
+    defaultNationalTeam: "India",
+    timeZone: "Asia/Kolkata",
+  });
+  const [liveCricketConfigured, setLiveCricketConfigured] = useState<boolean | null>(null);
   const [leagueFilter, setLeagueFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [favorites, setFavorites] = useState<string[]>(["ind-aus-t20i-2", "mci-ars-epl"]);
@@ -72,19 +82,54 @@ export function PulsePitchApp() {
     matchStart: false,
   });
 
-  // Load saved preferences, cookie consent & register PWA service worker
+  // Load saved preferences, IP geo default, onboarding profile, cookie consent & register PWA service worker
   useEffect(() => {
     try {
       const fav = window.localStorage.getItem("pulsepitch_favs");
       if (fav) setFavorites(JSON.parse(fav));
     } catch {}
+
+    let hasProfile = false;
+    try {
+      const rawProfile = window.localStorage.getItem("pp_profile");
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile) as UserProfile;
+        if (parsed?.onboarded) {
+          hasProfile = true;
+          setUserProfile(parsed);
+          if (parsed.favSport) setSportFilter(parsed.favSport);
+        }
+      }
+    } catch {}
+
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+    fetch(`/api/geo?tz=${encodeURIComponent(tz)}`)
+      .then((r) => r.json())
+      .then((geo: { ok?: boolean; countryCode?: string; countryName?: string; defaultNationalTeam?: string; timeZone?: string }) => {
+        if (geo.ok && geo.countryCode && geo.defaultNationalTeam) {
+          setDetectedCountry({
+            countryCode: geo.countryCode,
+            countryName: geo.countryName || geo.countryCode,
+            defaultNationalTeam: geo.defaultNationalTeam,
+            timeZone: geo.timeZone || tz,
+          });
+          if (!hasProfile && geo.timeZone) {
+            setTimeZone(geo.timeZone);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!hasProfile) setOnboardingOpen(true);
+      });
+
     const consent = getCookieConsent();
     setCookieConsentState(consent);
-    if (consent === null) {
+    if (consent === null && hasProfile) {
       setCookieBannerOpen(true);
     } else if (consent === "accepted") {
       const prefs = loadUserPrefs();
-      if (prefs.sportFilter) setSportFilter(prefs.sportFilter);
+      if (!hasProfile && prefs.sportFilter) setSportFilter(prefs.sportFilter);
       if (prefs.genderFilter) setGenderFilter(prefs.genderFilter);
       if (prefs.archiveViewMode) setArchiveViewMode(prefs.archiveViewMode);
       if (prefs.timeZone) setTimeZone(prefs.timeZone);
@@ -94,6 +139,19 @@ export function PulsePitchApp() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
+
+  const handleSaveProfile = useCallback((profile: UserProfile) => {
+    setUserProfile(profile);
+    setOnboardingOpen(false);
+    setSportFilter(profile.favSport);
+    saveUserPrefs({ sportFilter: profile.favSport });
+    try {
+      window.localStorage.setItem("pp_profile", JSON.stringify(profile));
+    } catch {}
+    if (cookieConsent === null) {
+      setCookieBannerOpen(true);
+    }
+  }, [cookieConsent]);
 
   const handleChooseCookies = useCallback((choice: Exclude<CookieConsent, null>) => {
     setCookieConsent(choice);
@@ -151,30 +209,50 @@ export function PulsePitchApp() {
     }
 
     try {
-      const res = await fetch("/api/scores");
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        ok?: boolean;
-        matches?: Match[];
-        standings?: LeagueStandings[];
-      };
-      if (data.ok && data.matches && data.matches.length > 0) {
-        setEspnSyncedCount(data.matches.length);
-        setCachedData("scores:LIVE", { matches: data.matches, standings: data.standings ?? [] }, 3 * 60 * 1000);
-        setMatches((prev) => {
-          const kept = prev.filter((m) => m.source !== "espn-live");
-          return [...kept, ...data.matches!];
-        });
+      const [espnRes, cricLiveRes] = await Promise.allSettled([
+        fetch("/api/scores"),
+        fetch("/api/cricket/live"),
+      ]);
+
+      if (espnRes.status === "fulfilled" && espnRes.value.ok) {
+        const data = (await espnRes.value.json()) as {
+          ok?: boolean;
+          matches?: Match[];
+          standings?: LeagueStandings[];
+        };
+        if (data.ok && data.matches && data.matches.length > 0) {
+          setEspnSyncedCount(data.matches.length);
+          setCachedData("scores:LIVE", { matches: data.matches, standings: data.standings ?? [] }, 3 * 60 * 1000);
+          setMatches((prev) => {
+            const kept = prev.filter((m) => m.source !== "espn-live");
+            return [...kept, ...data.matches!];
+          });
+        }
+        if (data.standings && data.standings.length > 0) {
+          setStandings((prev) => {
+            const liveIds = new Set(data.standings!.map((s) => s.leagueId));
+            const kept = prev.filter((s) => !liveIds.has(s.leagueId));
+            return [...kept, ...data.standings!];
+          });
+        }
       }
-      if (data.standings && data.standings.length > 0) {
-        setStandings((prev) => {
-          const liveIds = new Set(data.standings!.map((s) => s.leagueId));
-          const kept = prev.filter((s) => !liveIds.has(s.leagueId));
-          return [...kept, ...data.standings!];
-        });
+
+      if (cricLiveRes.status === "fulfilled" && cricLiveRes.value.ok) {
+        const cricData = (await cricLiveRes.value.json()) as {
+          ok?: boolean;
+          configured?: boolean;
+          matches?: Match[];
+        };
+        setLiveCricketConfigured(Boolean(cricData.configured));
+        if (cricData.ok && cricData.matches && cricData.matches.length > 0) {
+          setMatches((prev) => {
+            const kept = prev.filter((m) => m.source !== "cricketdata-live");
+            return [...cricData.matches!, ...kept];
+          });
+        }
       }
     } catch {
-      // Gracefully continue with local telemetry
+      // Gracefully continue with real cached / Cricsheet data
     } finally {
       setIsRefreshing(false);
     }
@@ -182,43 +260,11 @@ export function PulsePitchApp() {
 
   useEffect(() => {
     syncLiveEspn(false);
-    const id = setInterval(() => syncLiveEspn(true), 90000);
+    const id = setInterval(() => {
+      if (!document.hidden) syncLiveEspn(true);
+    }, 90000);
     return () => clearInterval(id);
   }, [syncLiveEspn]);
-
-  // Real-time ticking simulation for curated live matches so scoreboards, commentary, graphs & bubble stay alive 24/7
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setMatches((prev) => {
-        let triggeredAlert: { title: string; body: string; kind: string } | undefined;
-        const next = prev.map((m) => {
-          if (m.status === "LIVE" && m.source === "simulated-live" && (m.id === selectedId || Math.random() > 0.65)) {
-            const res = advanceSimulatedMatch(m);
-            if (res.alert && m.id === selectedId) triggeredAlert = res.alert;
-            return res.updated;
-          }
-          return m;
-        });
-
-        if (triggeredAlert && alerts.enabled) {
-          const shouldShow =
-            (triggeredAlert.kind === "wicket" && alerts.wickets) ||
-            (triggeredAlert.kind === "goal" && alerts.goals) ||
-            (triggeredAlert.kind === "milestone" && alerts.milestones) ||
-            (triggeredAlert.kind === "ft" && alerts.fullTime);
-          if (shouldShow) {
-            setToast(triggeredAlert);
-            setTimeout(() => setToast(null), 4800);
-            if (alerts.browserPush && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-              new Notification(triggeredAlert.title, { body: triggeredAlert.body, icon: "/icon.svg" });
-            }
-          }
-        }
-        return next;
-      });
-    }, 9000);
-    return () => clearInterval(timer);
-  }, [selectedId, alerts]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((prev) => {
@@ -231,7 +277,9 @@ export function PulsePitchApp() {
   };
 
   const filteredMatches = useMemo(() => {
-    return matches.filter((m) => {
+    const favNat = userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam;
+    const favClubs = userProfile?.favClubs ?? [];
+    const list = matches.filter((m) => {
       if (sportFilter === "cricket" && m.sport !== "cricket") return false;
       if (sportFilter === "football" && m.sport !== "football") return false;
       if (sportFilter === "favorites" && !favorites.includes(m.id)) return false;
@@ -270,7 +318,21 @@ export function PulsePitchApp() {
       }
       return true;
     });
-  }, [matches, sportFilter, genderFilter, leagueFilter, searchQuery, favorites]);
+
+    const rankMatch = (m: Match): number => {
+      const isRealLive = m.status === "LIVE" && (m.source === "espn-live" || m.source === "cricketdata-live");
+      const isFavTeam =
+        matchMatchesFavorite(m, favNat) || favClubs.some((c) => matchMatchesFavorite(m, c));
+      if (isRealLive && isFavTeam) return 0;
+      if (isRealLive) return 1;
+      if (m.source !== "archive-demo" && isFavTeam) return 2;
+      if (m.source === "cricketdata-live" || m.source === "espn-live") return 3;
+      if (m.source === "cricsheet") return 4;
+      return 5;
+    };
+
+    return list.sort((a, b) => rankMatch(a) - rankMatch(b));
+  }, [matches, sportFilter, genderFilter, leagueFilter, searchQuery, favorites, userProfile, detectedCountry.defaultNationalTeam]);
 
   const activeMatch = useMemo(
     () => matches.find((m) => m.id === selectedId) || filteredMatches[0] || matches[0],
@@ -329,7 +391,13 @@ export function PulsePitchApp() {
     };
   }, [activeMatch?.id, activeMatch?.source]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const liveCount = useMemo(() => matches.filter((m) => m.status === "LIVE").length, [matches]);
+  const liveCount = useMemo(
+    () =>
+      matches.filter(
+        (m) => m.status === "LIVE" && (m.source === "espn-live" || m.source === "cricketdata-live")
+      ).length,
+    [matches]
+  );
 
   const handleCyclePhysics = () => {
     setPhysicsMode((p) => {
@@ -432,6 +500,8 @@ export function PulsePitchApp() {
         espnSyncedCount={espnSyncedCount}
         onBack={handleBack}
         canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen}
+        onOpenProfile={() => setOnboardingOpen(true)}
+        profileLabel={userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam}
       />
 
       {/* Live Toast Alert */}
@@ -451,6 +521,36 @@ export function PulsePitchApp() {
 
       {/* Main Content Flow */}
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 pb-32 pt-4 sm:px-6">
+        {/* Honest Live Status Strip (never pretends past matches are live) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/55 px-3.5 py-2 text-xs text-slate-300">
+          <div className="flex items-center gap-2">
+            <Radio className={liveCount > 0 ? "h-3.5 w-3.5 animate-pulse text-red-400" : "h-3.5 w-3.5 text-slate-500"} />
+            {liveCount > 0 ? (
+              <span>
+                <strong className="text-red-300">{liveCount} real live {liveCount === 1 ? "match" : "matches"}</strong> in progress right now
+              </span>
+            ) : (
+              <span>
+                <strong className="text-white">No live matches right now</strong> — showing verified recent results &amp; upcoming fixtures (no fake live games)
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+            <button
+              onClick={() => setOnboardingOpen(true)}
+              className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-200 transition hover:bg-emerald-500/20"
+            >
+              ★ {userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam}
+              {userProfile?.email ? ` • ${userProfile.email}` : ""}
+            </button>
+            {liveCricketConfigured === false && (
+              <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
+                Cricket live API: add CRICKET_API_KEY
+              </span>
+            )}
+          </div>
+        </div>
+
         {/* Horizontal Multi-Match Quick Switcher Ribbon */}
         <GravitySection depth={0.45} physicsMode={physicsMode}>
           <MatchRibbon
@@ -592,10 +692,19 @@ export function PulsePitchApp() {
 
       {/* Performance Cookie Consent Banner */}
       <CookieBanner
-        open={cookieBannerOpen}
+        open={cookieBannerOpen && !onboardingOpen}
         currentConsent={cookieConsent}
         onChoose={handleChooseCookies}
         onClose={() => setCookieBannerOpen(false)}
+      />
+
+      {/* First-Visit Onboarding: IP Default Team, Favorite Sport/Clubs & Optional Gmail */}
+      <OnboardingModal
+        open={onboardingOpen}
+        detectedCountry={detectedCountry}
+        initialProfile={userProfile}
+        onSave={handleSaveProfile}
+        onClose={() => setOnboardingOpen(false)}
       />
     </div>
   );

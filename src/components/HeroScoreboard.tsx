@@ -153,19 +153,29 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
               "rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider",
               match.source === "espn-live"
                 ? "border-sky-400/40 bg-sky-500/15 text-sky-200"
-                : match.source === "cricsheet"
-                  ? "border-amber-400/45 bg-amber-500/15 text-amber-200"
-                  : "border-violet-400/35 bg-violet-500/12 text-violet-200"
+                : match.source === "cricketdata-live"
+                  ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                  : match.source === "cricsheet"
+                    ? "border-amber-400/45 bg-amber-500/15 text-amber-200"
+                    : "border-slate-400/35 bg-slate-500/12 text-slate-300"
             )}
             title={
               match.source === "espn-live"
                 ? "Synced directly from ESPN public live scoreboard feed"
-                : match.source === "cricsheet"
-                  ? "Verified ball-by-ball official archive from Cricsheet (https://cricsheet.org/matches/)"
-                  : "Interactive live simulation ticking ball-by-ball / minute-by-minute for 24/7 preview"
+                : match.source === "cricketdata-live"
+                  ? "Synced directly from CricketData.org live API"
+                  : match.source === "cricsheet"
+                    ? "Verified ball-by-ball official archive from Cricsheet (https://cricsheet.org/matches/)"
+                    : "Sample showcase replay (not a live match)"
             }
           >
-            {match.source === "espn-live" ? "Live API Feed" : match.source === "cricsheet" ? "Cricsheet Official" : "Sim Live Telemetry"}
+            {match.source === "espn-live"
+              ? "ESPN Live Feed"
+              : match.source === "cricketdata-live"
+                ? "CricketData Live"
+                : match.source === "cricsheet"
+                  ? "Cricsheet Official"
+                  : "Sample Replay"}
           </span>
 
           <h1 className="font-display text-sm font-bold tracking-tight text-white sm:text-lg">

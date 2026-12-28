@@ -265,9 +265,19 @@ function SingleMatchCard({
               ESPN
             </span>
           )}
+          {m.source === "cricketdata-live" && (
+            <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300">
+              LIVE API
+            </span>
+          )}
           {m.source === "cricsheet" && (
             <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
               CS
+            </span>
+          )}
+          {m.source === "archive-demo" && (
+            <span className="rounded-full bg-slate-500/25 px-1.5 py-0.5 font-mono text-[9px] text-slate-300">
+              SAMPLE
             </span>
           )}
           {m.gender === "women" && (

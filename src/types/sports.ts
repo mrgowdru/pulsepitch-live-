@@ -228,7 +228,7 @@ export interface Match {
   leagueShort: string;
   isInternational: boolean;
   gender?: "men" | "women";
-  source: "espn-live" | "simulated-live" | "cricsheet";
+  source: "espn-live" | "cricketdata-live" | "simulated-live" | "archive-demo" | "cricsheet";
   status: MatchStatus;
   startTimeIso: string;
   title: string;

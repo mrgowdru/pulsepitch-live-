@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, Clock, Compass, Heart, Orbit, PictureInPicture2, RefreshCw, Search, Zap } from "lucide-react";
+import { ArrowLeft, Bell, Clock, Compass, Heart, Orbit, PictureInPicture2, RefreshCw, Search, UserRound, Zap } from "lucide-react";
 import { FEATURED_LEAGUE_CHIPS } from "@/data/leagues";
 import { TIMEZONES, cn } from "@/lib/format";
 import type { GenderFilter, PhysicsMode } from "@/types/sports";
@@ -30,6 +30,8 @@ interface HeaderProps {
   espnSyncedCount: number;
   onBack: () => void;
   canGoBack: boolean;
+  onOpenProfile: () => void;
+  profileLabel?: string;
 }
 
 export function Header({
@@ -55,6 +57,8 @@ export function Header({
   espnSyncedCount,
   onBack,
   canGoBack,
+  onOpenProfile,
+  profileLabel,
 }: HeaderProps) {
   const activeTz = TIMEZONES.find((t) => t.id === timeZone) || TIMEZONES[0];
 
@@ -89,8 +93,8 @@ export function Header({
                 PulsePitch <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">Live</span>
               </div>
               <div className="hidden items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400 sm:flex">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                {liveCount} Live • {espnSyncedCount > 0 ? `${espnSyncedCount} ESPN` : "Live Hub"} • Full Archive
+                <span className={cn("inline-block h-1.5 w-1.5 rounded-full", liveCount > 0 ? "bg-red-500 animate-pulse" : "bg-slate-500")} />
+                {liveCount > 0 ? `${liveCount} Live Now` : "No Live Games"} • {espnSyncedCount > 0 ? `${espnSyncedCount} ESPN` : "Live Hub"}
               </div>
             </div>
           </div>
@@ -163,6 +167,15 @@ export function Header({
             >
               Archive
             </a>
+            <button
+              onClick={onOpenProfile}
+              title="Favorite teams, IP region & optional Gmail profile"
+              aria-label="Open personalization and favorite teams"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-2.5 text-[11px] font-semibold text-slate-200 transition hover:border-emerald-400/40 hover:bg-white/10"
+            >
+              <UserRound className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="hidden lg:inline">{profileLabel || "Teams"}</span>
+            </button>
             <button
               onClick={onOpenAlerts}
               title="Match Alerts & Notifications"
