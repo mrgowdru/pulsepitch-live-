@@ -36,6 +36,7 @@ import { AlertsModal } from "./AlertsModal";
 import { ArchiveExplorer } from "./ArchiveExplorer";
 import { CookieBanner } from "./CookieBanner";
 import { OnboardingModal } from "./OnboardingModal";
+import { ProfileSettingsModal, DEFAULT_APPEARANCE, type AppearanceSettings } from "./ProfileSettingsModal";
 
 export function PulsePitchApp() {
   const [matches, setMatches] = useState<Match[]>([...CRICSHEET_MATCHES]);
@@ -50,6 +51,9 @@ export function PulsePitchApp() {
   const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [highlightReactions, setHighlightReactions] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
   const [detectedCountry, setDetectedCountry] = useState({
     countryCode: "IN",
     countryName: "India",
@@ -86,6 +90,12 @@ export function PulsePitchApp() {
     try {
       const fav = window.localStorage.getItem("pulsepitch_favs");
       if (fav) setFavorites(JSON.parse(fav));
+      const rawApp = window.localStorage.getItem("pp_appearance");
+      if (rawApp) {
+        setAppearance({ ...DEFAULT_APPEARANCE, ...(JSON.parse(rawApp) as Partial<AppearanceSettings>) });
+      }
+      const rawPhys = window.localStorage.getItem("pp_physics");
+      if (rawPhys === "full" || rawPhys === "subtle" || rawPhys === "off") setPhysicsMode(rawPhys);
     } catch {}
 
     let hasProfile = false;
@@ -137,6 +147,51 @@ export function PulsePitchApp() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+  }, []);
+
+  // Sync appearance settings (Plain / Gaussian Blur / Liquid Glass, Background Opacity, Font Style) live on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-surface-mode", appearance.surfaceMode);
+    root.setAttribute("data-font-style", appearance.fontStyle);
+    root.style.setProperty("--glass-opacity", String(appearance.bgOpacity));
+    try {
+      window.localStorage.setItem("pp_appearance", JSON.stringify(appearance));
+    } catch {}
+  }, [appearance]);
+
+  const handlePhysicsModeChange = useCallback((mode: PhysicsMode) => {
+    setPhysicsMode(mode);
+    saveUserPrefs({ physicsMode: mode });
+    try {
+      window.localStorage.setItem("pp_physics", mode);
+    } catch {}
+  }, []);
+
+  const handleSaveIdentity = useCallback((email: string, nickname: string) => {
+    setUserProfile((prev) => {
+      const next: UserProfile = {
+        onboarded: true,
+        countryCode: prev?.countryCode || detectedCountry.countryCode,
+        countryName: prev?.countryName || detectedCountry.countryName,
+        favSport: prev?.favSport || "all",
+        favNationalTeam: prev?.favNationalTeam || detectedCountry.defaultNationalTeam,
+        favClubs: prev?.favClubs ?? [],
+        email: email || undefined,
+        displayName: nickname || (email ? email.split("@")[0] : undefined),
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        window.localStorage.setItem("pp_profile", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, [detectedCountry]);
+
+  const handleOpenReactions = useCallback(() => {
+    setHighlightReactions(true);
+    document.getElementById("reactions")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => setHighlightReactions(false), 2600);
   }, []);
 
   const handleSaveProfile = useCallback((profile: UserProfile) => {
@@ -497,9 +552,9 @@ export function PulsePitchApp() {
         favoritesCount={favorites.length}
         espnSyncedCount={espnSyncedCount}
         onBack={handleBack}
-        canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen}
-        onOpenProfile={() => setOnboardingOpen(true)}
-        profileLabel={userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam}
+        canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen || profileOpen}
+        onOpenProfile={() => setProfileOpen(true)}
+        profileLabel={userProfile?.displayName || userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam}
       />
 
       {/* Live Toast Alert */}
@@ -571,6 +626,7 @@ export function PulsePitchApp() {
             timeZone={timeZone}
             onAskAi={handleAskAi}
             onOpenSeries={handleOpenSeriesInArchive}
+            onOpenReactions={handleOpenReactions}
           />
 
           {/* Directly Underneath Scoreboard: Quick Live Commentary Jump Strip */}
@@ -591,20 +647,23 @@ export function PulsePitchApp() {
           </div>
         </GravitySection>
 
-        {/* 2) UNDER SCOREBOARD: Player Stats / Both Teams Scorecard (Left 8 cols) + Live Commentary (Right/Lower Split on Desktop; Full-width stack on mobile) */}
-        <div className="grid gap-5 xl:grid-cols-[1.55fr_0.9fr]">
-          <GravitySection depth={0.95} physicsMode={physicsMode}>
-            {activeMatch.sport === "cricket" ? (
-              <CricketScorecard match={activeMatch} onSelectPlayer={handleSelectPlayer} />
-            ) : (
-              <FootballLineups match={activeMatch} onSelectPlayer={handleSelectPlayer} />
-            )}
-          </GravitySection>
+        {/* 2) UNDER SCOREBOARD: Full-Width Scorecard / Tactical Lineups */}
+        <GravitySection depth={0.9} physicsMode={physicsMode}>
+          {activeMatch.sport === "cricket" ? (
+            <CricketScorecard match={activeMatch} onSelectPlayer={handleSelectPlayer} />
+          ) : (
+            <FootballLineups match={activeMatch} onSelectPlayer={handleSelectPlayer} />
+          )}
+        </GravitySection>
 
-          <GravitySection depth={1.2} physicsMode={physicsMode}>
-            <CommentaryFeed match={activeMatch} />
-          </GravitySection>
-        </div>
+        {/* 3) COMMENTARY (3/4 Left) + LIVE REACTIONS WITH FLYING EMOJIS (1/4 Right) */}
+        <GravitySection depth={1.15} physicsMode={physicsMode}>
+          <CommentaryFeed
+            match={activeMatch}
+            nickname={userProfile?.displayName || (userProfile?.email ? userProfile.email.split("@")[0] : undefined)}
+            highlightReactions={highlightReactions}
+          />
+        </GravitySection>
 
         {/* 3) SCROLL DOWN: Interactive Analytics Graphs */}
         <GravitySection depth={1.1} physicsMode={physicsMode}>
@@ -703,6 +762,23 @@ export function PulsePitchApp() {
         initialProfile={userProfile}
         onSave={handleSaveProfile}
         onClose={() => setOnboardingOpen(false)}
+      />
+
+      {/* Profile & Appearance Settings: Gmail, Nickname, Glass Mode, Opacity, Font, Gravity, Language, Timezone */}
+      <ProfileSettingsModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        email={userProfile?.email ?? ""}
+        nickname={userProfile?.displayName ?? ""}
+        onSaveIdentity={handleSaveIdentity}
+        timeZone={timeZone}
+        detectedTimeZone={detectedCountry.timeZone}
+        onTimeZoneChange={handleTimeZone}
+        physicsMode={physicsMode}
+        onPhysicsModeChange={handlePhysicsModeChange}
+        appearance={appearance}
+        onAppearanceChange={setAppearance}
+        onOpenTeamsModal={() => setOnboardingOpen(true)}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import {
   Check,
   CloudRain,
+  Flame,
   Heart,
   MapPin,
   Radio,
@@ -24,6 +25,7 @@ interface HeroScoreboardProps {
   timeZone: string;
   onAskAi: (prompt: string) => void;
   onOpenSeries?: (seriesName: string) => void;
+  onOpenReactions?: () => void;
 }
 
 function TeamBadge({ team }: { team: Match["teamA"] }) {
@@ -71,7 +73,7 @@ function FormStrip({ form, label }: { form: Match["teamA"]["form"]; label: strin
   );
 }
 
-export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, onAskAi, onOpenSeries }: HeroScoreboardProps) {
+export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, onAskAi, onOpenSeries, onOpenReactions }: HeroScoreboardProps) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
@@ -422,6 +424,15 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
             <Sparkles className="h-3 w-3" />
             AI Verdict
           </button>
+          {onOpenReactions && (
+            <button
+              onClick={onOpenReactions}
+              className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.18)] transition hover:bg-amber-500/25 active:scale-95"
+            >
+              <Flame className="h-3 w-3" />
+              Live Reactions
+            </button>
+          )}
         </div>
       </div>
     </section>
