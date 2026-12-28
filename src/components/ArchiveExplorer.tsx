@@ -21,6 +21,8 @@ import type { CricsheetIndexItem } from "@/lib/cricsheetParser";
 import type { ArchiveViewMode, CricketSeriesSummary } from "@/lib/seriesGrouper";
 import { getCachedData, setCachedData } from "@/lib/consentCache";
 import { cn } from "@/lib/format";
+import { LeaguePointsTable, type CricketStandingRow } from "./LeaguePointsTable";
+import { SeasonProgressionChart, type ProgressionPoint, type SeasonMetric } from "./SeasonProgressionChart";
 
 interface ArchiveExplorerProps {
   onLoadMatch: (match: Match) => void;
@@ -89,6 +91,19 @@ export function ArchiveExplorer({
   const [slowLoadHint, setSlowLoadHint] = useState(false);
   const [cricError, setCricError] = useState<string | null>(null);
   const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Season Points Table / ICC Format Rankings + 1v1 Comparison Graph state
+  const standingsLeague = league === "ALL" ? (seriesType === "bilateral" ? "T20I" : "IPL") : league;
+  const [standingsYear, setStandingsYear] = useState<string>("");
+  const [standingsYears, setStandingsYears] = useState<string[]>([]);
+  const [standingsRows, setStandingsRows] = useState<CricketStandingRow[]>([]);
+  const [standingsIsIntl, setStandingsIsIntl] = useState(false);
+  const [standingsTotalMatches, setStandingsTotalMatches] = useState(0);
+  const [standingsLoading, setStandingsLoading] = useState(false);
+  const [progressions, setProgressions] = useState<Record<string, ProgressionPoint[]>>({});
+  const [graphTeamA, setGraphTeamA] = useState("");
+  const [graphTeamB, setGraphTeamB] = useState("");
+  const [graphMetric, setGraphMetric] = useState<SeasonMetric>("points");
 
   // Football date picker state
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -172,6 +187,75 @@ export function ArchiveExplorer({
     const t = setTimeout(() => fetchCricketIndex(page), q ? 160 : 0);
     return () => clearTimeout(t);
   }, [tab, page, q, fetchCricketIndex]);
+
+  // Keep standings year synced when user picks a specific year in the top dropdown
+  useEffect(() => {
+    if (year !== "ALL") setStandingsYear(year);
+  }, [year]);
+
+  // Fetch real Points Table / ICC Rankings + match-by-match progression data from Cricsheet
+  useEffect(() => {
+    if (tab !== "cricket") return;
+    interface StandingsApiRes {
+      ok?: boolean;
+      year?: string;
+      years?: string[];
+      isInternationalFormat?: boolean;
+      totalMatches?: number;
+      standings?: CricketStandingRow[];
+      progressions?: Record<string, ProgressionPoint[]>;
+    }
+    const params = new URLSearchParams({
+      league: standingsLeague,
+      year: standingsYear || "",
+      gender,
+    });
+    const cacheKey = `standings:${params.toString()}`;
+    const apply = (data: StandingsApiRes) => {
+      if (!data.ok) return;
+      const rows = data.standings ?? [];
+      setStandingsRows(rows);
+      setStandingsYears(data.years ?? []);
+      setStandingsIsIntl(Boolean(data.isInternationalFormat));
+      setStandingsTotalMatches(data.totalMatches ?? 0);
+      setProgressions(data.progressions ?? {});
+      if (data.year && !standingsYear) setStandingsYear(data.year);
+      if (rows.length > 0) {
+        setGraphTeamA((curr) => (curr && rows.some((r) => r.team === curr) ? curr : rows[0].team));
+        setGraphTeamB((curr) => {
+          if (curr && rows.some((r) => r.team === curr) && curr !== rows[0].team) return curr;
+          return rows[1]?.team ?? "";
+        });
+      } else {
+        setGraphTeamA("");
+        setGraphTeamB("");
+      }
+    };
+
+    const cached = getCachedData<StandingsApiRes>(cacheKey);
+    if (cached) {
+      apply(cached);
+      setStandingsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setStandingsLoading(true);
+    fetch(`/api/archive/cricket/standings?${params.toString()}`)
+      .then((r) => r.json())
+      .then((data: StandingsApiRes) => {
+        if (cancelled) return;
+        apply(data);
+        setCachedData(cacheKey, data, 15 * 60 * 1000);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setStandingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, standingsLeague, standingsYear, gender]);
 
   const openCricketMatch = async (id: string) => {
     const cacheKey = `match:${id}`;
@@ -471,10 +555,35 @@ export function ArchiveExplorer({
             </div>
           )}
 
+          {/* SIDE-BY-SIDE: Left = League Points Table / ICC Rankings | Right = Match & Series Results */}
+          <div className="grid gap-4 lg:grid-cols-[360px_1fr] lg:items-start">
+            <LeaguePointsTable
+              league={standingsLeague}
+              year={standingsYear || standingsYears[0] || "ALL"}
+              years={standingsYears}
+              onYearChange={(y) => {
+                setStandingsYear(y);
+                setYear(y);
+                setPage(1);
+              }}
+              isInternationalFormat={standingsIsIntl}
+              rows={standingsRows}
+              totalMatches={standingsTotalMatches}
+              loading={standingsLoading}
+              teamA={graphTeamA}
+              teamB={graphTeamB}
+              onSelectTeamA={(team) => {
+                setGraphTeamA(team);
+                if (graphTeamB === team) setGraphTeamB("");
+              }}
+              onSelectTeamB={setGraphTeamB}
+            />
+
+            <div className="min-w-0 space-y-3">
           {/* Loading Skeleton */}
           {loadingList ? (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: viewMode === "series" ? 6 : 9 }).map((_, i) => (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {Array.from({ length: viewMode === "series" ? 6 : 8 }).map((_, i) => (
                 <div
                   key={i}
                   className="h-32 animate-pulse rounded-2xl border border-white/8 bg-white/[0.04] p-3.5"
@@ -713,6 +822,26 @@ export function ArchiveExplorer({
               </button>
             </div>
           )}
+            </div>
+          </div>
+
+          {/* FULL-WIDTH HORIZONTAL GRAPH BELOW TABLE & RESULTS (1 Team or 1v1 Team Comparison) */}
+          <SeasonProgressionChart
+            league={standingsLeague}
+            year={standingsYear || standingsYears[0] || "ALL"}
+            teams={standingsRows.map((r) => r.team)}
+            teamA={graphTeamA}
+            teamB={graphTeamB}
+            onTeamAChange={(t) => {
+              setGraphTeamA(t);
+              if (graphTeamB === t) setGraphTeamB("");
+            }}
+            onTeamBChange={setGraphTeamB}
+            metric={graphMetric}
+            onMetricChange={setGraphMetric}
+            progressions={progressions}
+            isInternationalFormat={standingsIsIntl}
+          />
         </div>
       ) : (
         <div className="space-y-4">

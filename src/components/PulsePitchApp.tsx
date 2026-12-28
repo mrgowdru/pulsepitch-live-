@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, Cookie, MessageSquareText, Radio, Zap } from "lucide-react";
-import { INITIAL_MATCHES } from "@/data/mockMatches";
 import { CRICSHEET_MATCHES } from "@/data/cricsheetMatches";
 import cricsheetStats from "@/data/cricsheetStats.json";
 import { CURATED_STANDINGS } from "@/data/standings";
@@ -39,9 +38,9 @@ import { CookieBanner } from "./CookieBanner";
 import { OnboardingModal } from "./OnboardingModal";
 
 export function PulsePitchApp() {
-  const [matches, setMatches] = useState<Match[]>([...INITIAL_MATCHES, ...CRICSHEET_MATCHES]);
+  const [matches, setMatches] = useState<Match[]>([...CRICSHEET_MATCHES]);
   const [standings, setStandings] = useState<LeagueStandings[]>(Object.values(CURATED_STANDINGS));
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_MATCHES[0].id);
+  const [selectedId, setSelectedId] = useState<string>(CRICSHEET_MATCHES[0]?.id ?? "");
   const [matchHistory, setMatchHistory] = useState<string[]>([]);
   const [sportFilter, setSportFilter] = useState<SportFilter>("all");
   const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
@@ -327,8 +326,7 @@ export function PulsePitchApp() {
       if (isRealLive) return 1;
       if (m.source !== "archive-demo" && isFavTeam) return 2;
       if (m.source === "cricketdata-live" || m.source === "espn-live") return 3;
-      if (m.source === "cricsheet") return 4;
-      return 5;
+      return 4;
     };
 
     return list.sort((a, b) => rankMatch(a) - rankMatch(b));
