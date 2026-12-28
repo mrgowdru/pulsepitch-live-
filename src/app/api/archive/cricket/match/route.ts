@@ -26,6 +26,9 @@ const REMOTE_URLS: Record<string, string> = {
 
 let indexMap: Map<string, CricsheetIndexItem> | null = null;
 const zipCache = new Map<string, AdmZip>();
+const zipInFlight = new Map<string, Promise<AdmZip | null>>();
+const matchCache = new Map<string, string>();
+const MAX_MATCH_CACHE = 60;
 
 function getIndexMap(): Map<string, CricsheetIndexItem> {
   if (indexMap) return indexMap;
@@ -35,10 +38,7 @@ function getIndexMap(): Map<string, CricsheetIndexItem> {
   return indexMap;
 }
 
-async function getZip(zipName: string): Promise<AdmZip | null> {
-  const safeName = path.basename(zipName);
-  if (zipCache.has(safeName)) return zipCache.get(safeName)!;
-
+async function loadZipUncached(safeName: string): Promise<AdmZip | null> {
   // 1. Check configured or local dev directory
   const localDir = process.env.CRICSHEET_DIR || DEFAULT_CRICSHEET_DIR;
   const localPath = path.join(/*turbopackIgnore: true*/ localDir, safeName);
@@ -61,7 +61,10 @@ async function getZip(zipName: string): Promise<AdmZip | null> {
   const remoteUrl = REMOTE_URLS[safeName];
   if (!remoteUrl) return null;
   try {
-    const res = await fetch(remoteUrl);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    const res = await fetch(remoteUrl, { signal: controller.signal });
+    clearTimeout(timer);
     if (!res.ok) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     fs.mkdirSync(tmpDir, { recursive: true });
@@ -74,10 +77,34 @@ async function getZip(zipName: string): Promise<AdmZip | null> {
   }
 }
 
+async function getZip(zipName: string): Promise<AdmZip | null> {
+  const safeName = path.basename(zipName);
+  if (zipCache.has(safeName)) return zipCache.get(safeName)!;
+  const existing = zipInFlight.get(safeName);
+  if (existing) return existing;
+  const promise = loadZipUncached(safeName).finally(() => {
+    zipInFlight.delete(safeName);
+  });
+  zipInFlight.set(safeName, promise);
+  return promise;
+}
+
 export async function GET(req: NextRequest) {
   const id = (req.nextUrl.searchParams.get("id") || "").replace(/^cricsheet-/, "").trim();
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
     return NextResponse.json({ ok: false, error: "Invalid match id" }, { status: 400 });
+  }
+
+  const cached = matchCache.get(id);
+  if (cached) {
+    return new NextResponse(cached, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "X-PulsePitch-Cache": "HIT",
+      },
+    });
   }
 
   const item = getIndexMap().get(id);
@@ -101,7 +128,20 @@ export async function GET(req: NextRequest) {
   try {
     const raw = JSON.parse(entry.getData().toString("utf-8"));
     const match = parseCricsheetMatch(raw, item);
-    return NextResponse.json({ ok: true, match });
+    const body = JSON.stringify({ ok: true, match });
+    if (matchCache.size >= MAX_MATCH_CACHE) {
+      const oldest = matchCache.keys().next().value;
+      if (oldest) matchCache.delete(oldest);
+    }
+    matchCache.set(id, body);
+    return new NextResponse(body, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "X-PulsePitch-Cache": "MISS",
+      },
+    });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Failed to parse match JSON" },

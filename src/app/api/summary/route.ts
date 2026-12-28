@@ -10,6 +10,9 @@ import type {
 
 export const dynamic = "force-dynamic";
 
+const summaryCache = new Map<string, { payload: string; ts: number; ttlMs: number }>();
+const MAX_SUMMARY_CACHE = 80;
+
 interface RawStat {
   name?: string;
   label?: string;
@@ -125,6 +128,19 @@ export async function GET(req: NextRequest) {
   const event = req.nextUrl.searchParams.get("event");
   if (!league || !event || !/^[a-z0-9.]+$/i.test(league) || !/^[0-9]+$/.test(event)) {
     return NextResponse.json({ ok: false, error: "Invalid league or event parameter." }, { status: 400 });
+  }
+
+  const cacheKey = `${league}|${event}`;
+  const cached = summaryCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < cached.ttlMs) {
+    return new NextResponse(cached.payload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        "X-PulsePitch-Cache": "HIT",
+      },
+    });
   }
 
   try {
@@ -331,13 +347,27 @@ export async function GET(req: NextRequest) {
         : { name: "TBD", team: "—", summary: "Awaiting live stats", rating: 7.0 },
     };
 
-    return NextResponse.json({
+    const body = JSON.stringify({
       ok: true,
       hasData: stats.length > 0 || lineupA.starters.length > 0,
       football,
       commentary,
       news: (raw.news?.articles ?? []).map((a) => a.headline).filter(Boolean).slice(0, 5),
       attendance: raw.gameInfo?.attendance ? raw.gameInfo.attendance.toLocaleString() : undefined,
+    });
+    const ttlMs = comp?.status?.type?.state === "post" ? 60 * 60_000 : 30_000;
+    if (summaryCache.size >= MAX_SUMMARY_CACHE) {
+      const oldest = summaryCache.keys().next().value;
+      if (oldest) summaryCache.delete(oldest);
+    }
+    summaryCache.set(cacheKey, { payload: body, ts: Date.now(), ttlMs });
+    return new NextResponse(body, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": comp?.status?.type?.state === "post" ? "public, s-maxage=3600, stale-while-revalidate=7200" : "public, s-maxage=30, stale-while-revalidate=120",
+        "X-PulsePitch-Cache": "MISS",
+      },
     });
   } catch (err) {
     return NextResponse.json(

@@ -23,6 +23,7 @@ interface HeroScoreboardProps {
   onToggleFavorite: (id: string) => void;
   timeZone: string;
   onAskAi: (prompt: string) => void;
+  onOpenSeries?: (seriesName: string) => void;
 }
 
 function TeamBadge({ team }: { team: Match["teamA"] }) {
@@ -70,7 +71,7 @@ function FormStrip({ form, label }: { form: Match["teamA"]["form"]; label: strin
   );
 }
 
-export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, onAskAi }: HeroScoreboardProps) {
+export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, onAskAi, onOpenSeries }: HeroScoreboardProps) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
@@ -136,6 +137,16 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
           <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
             {match.leagueName}
           </span>
+
+          {match.sport === "cricket" && match.meta.series && onOpenSeries && (
+            <button
+              onClick={() => onOpenSeries(match.meta.series!)}
+              title="Open all matches in this series"
+              className="rounded-full border border-cyan-400/35 bg-cyan-500/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-200 transition hover:bg-cyan-500/22"
+            >
+              Series: {match.meta.stage ? `${match.meta.stage} • ` : ""}View All →
+            </button>
+          )}
 
           <span
             className={cn(

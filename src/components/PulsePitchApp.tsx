@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, MessageSquareText, Zap } from "lucide-react";
+import { ArrowDown, Cookie, MessageSquareText, Zap } from "lucide-react";
 import { INITIAL_MATCHES } from "@/data/mockMatches";
 import { CRICSHEET_MATCHES } from "@/data/cricsheetMatches";
 import cricsheetStats from "@/data/cricsheetStats.json";
 import { CURATED_STANDINGS } from "@/data/standings";
 import { getPlayerProfile } from "@/data/playerProfiles";
 import { advanceSimulatedMatch } from "@/lib/matchEngine";
+import type { ArchiveViewMode } from "@/lib/seriesGrouper";
+import {
+  getCachedData,
+  getCookieConsent,
+  loadUserPrefs,
+  saveUserPrefs,
+  setCachedData,
+  setCookieConsent,
+  type CookieConsent,
+} from "@/lib/consentCache";
 import type { AlertSettings, GenderFilter, LeagueStandings, Match, PhysicsMode, PlayerProfile } from "@/types/sports";
 import { AmbientCanvas } from "./AmbientCanvas";
 import { GravitySection } from "./GravitySection";
@@ -25,6 +35,7 @@ import { FloatingBubble } from "./FloatingBubble";
 import { PlayerModal } from "./PlayerModal";
 import { AlertsModal } from "./AlertsModal";
 import { ArchiveExplorer } from "./ArchiveExplorer";
+import { CookieBanner } from "./CookieBanner";
 
 export function PulsePitchApp() {
   const [matches, setMatches] = useState<Match[]>([...INITIAL_MATCHES, ...CRICSHEET_MATCHES]);
@@ -33,6 +44,10 @@ export function PulsePitchApp() {
   const [matchHistory, setMatchHistory] = useState<string[]>([]);
   const [sportFilter, setSportFilter] = useState<SportFilter>("all");
   const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
+  const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>("series");
+  const [archiveExternalQuery, setArchiveExternalQuery] = useState<string | null>(null);
+  const [cookieConsent, setCookieConsentState] = useState<CookieConsent>(null);
+  const [cookieBannerOpen, setCookieBannerOpen] = useState(false);
   const [leagueFilter, setLeagueFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [favorites, setFavorites] = useState<string[]>(["ind-aus-t20i-2", "mci-ars-epl"]);
@@ -57,20 +72,84 @@ export function PulsePitchApp() {
     matchStart: false,
   });
 
-  // Load saved preferences & register PWA service worker
+  // Load saved preferences, cookie consent & register PWA service worker
   useEffect(() => {
     try {
       const fav = window.localStorage.getItem("pulsepitch_favs");
       if (fav) setFavorites(JSON.parse(fav));
     } catch {}
+    const consent = getCookieConsent();
+    setCookieConsentState(consent);
+    if (consent === null) {
+      setCookieBannerOpen(true);
+    } else if (consent === "accepted") {
+      const prefs = loadUserPrefs();
+      if (prefs.sportFilter) setSportFilter(prefs.sportFilter);
+      if (prefs.genderFilter) setGenderFilter(prefs.genderFilter);
+      if (prefs.archiveViewMode) setArchiveViewMode(prefs.archiveViewMode);
+      if (prefs.timeZone) setTimeZone(prefs.timeZone);
+      if (prefs.physicsMode) setPhysicsMode(prefs.physicsMode);
+    }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
 
-  // Sync live ESPN Football scoreboards & standings
-  const syncLiveEspn = useCallback(async () => {
-    setIsRefreshing(true);
+  const handleChooseCookies = useCallback((choice: Exclude<CookieConsent, null>) => {
+    setCookieConsent(choice);
+    setCookieConsentState(choice);
+    setCookieBannerOpen(false);
+    if (choice === "accepted") {
+      saveUserPrefs({
+        sportFilter,
+        genderFilter,
+        archiveViewMode,
+        timeZone,
+        physicsMode,
+      });
+    }
+  }, [sportFilter, genderFilter, archiveViewMode, timeZone, physicsMode]);
+
+  const handleSportFilter = useCallback((next: SportFilter) => {
+    setSportFilter(next);
+    saveUserPrefs({ sportFilter: next });
+  }, []);
+
+  const handleGenderFilter = useCallback((next: GenderFilter) => {
+    setGenderFilter(next);
+    saveUserPrefs({ genderFilter: next });
+  }, []);
+
+  const handleArchiveViewMode = useCallback((next: ArchiveViewMode) => {
+    setArchiveViewMode(next);
+    saveUserPrefs({ archiveViewMode: next });
+  }, []);
+
+  const handleTimeZone = useCallback((next: string) => {
+    setTimeZone(next);
+    saveUserPrefs({ timeZone: next });
+  }, []);
+
+  // Sync live ESPN Football scoreboards & standings (hydrate immediately from perf cache when accepted)
+  const syncLiveEspn = useCallback(async (background = false) => {
+    const cachedScores = getCachedData<{ matches?: Match[]; standings?: LeagueStandings[] }>("scores:LIVE");
+    if (cachedScores && cachedScores.matches && cachedScores.matches.length > 0 && !background) {
+      setEspnSyncedCount(cachedScores.matches.length);
+      setMatches((prev) => {
+        const kept = prev.filter((m) => m.source !== "espn-live");
+        return [...kept, ...cachedScores.matches!];
+      });
+      if (cachedScores.standings && cachedScores.standings.length > 0) {
+        setStandings((prev) => {
+          const liveIds = new Set(cachedScores.standings!.map((s) => s.leagueId));
+          const kept = prev.filter((s) => !liveIds.has(s.leagueId));
+          return [...kept, ...cachedScores.standings!];
+        });
+      }
+    } else {
+      setIsRefreshing(true);
+    }
+
     try {
       const res = await fetch("/api/scores");
       if (!res.ok) return;
@@ -81,6 +160,7 @@ export function PulsePitchApp() {
       };
       if (data.ok && data.matches && data.matches.length > 0) {
         setEspnSyncedCount(data.matches.length);
+        setCachedData("scores:LIVE", { matches: data.matches, standings: data.standings ?? [] }, 3 * 60 * 1000);
         setMatches((prev) => {
           const kept = prev.filter((m) => m.source !== "espn-live");
           return [...kept, ...data.matches!];
@@ -101,8 +181,8 @@ export function PulsePitchApp() {
   }, []);
 
   useEffect(() => {
-    syncLiveEspn();
-    const id = setInterval(syncLiveEspn, 90000);
+    syncLiveEspn(false);
+    const id = setInterval(() => syncLiveEspn(true), 90000);
     return () => clearInterval(id);
   }, [syncLiveEspn]);
 
@@ -209,25 +289,39 @@ export function PulsePitchApp() {
     if (!activeMatch || activeMatch.source !== "espn-live" || !activeMatch.espnLeagueSlug || !activeMatch.espnEventId) return;
     if (activeMatch.football && activeMatch.football.stats.length > 0) return;
 
+    type SummaryPayload = { ok?: boolean; hasData?: boolean; football?: Match["football"]; commentary?: Match["commentary"]; news?: string[]; attendance?: string };
+    const cacheKey = `summary:${activeMatch.espnLeagueSlug}:${activeMatch.espnEventId}`;
+    const applySummary = (data: SummaryPayload) => {
+      if (!data.ok || !data.hasData) return;
+      setMatches((prev) =>
+        prev.map((m) =>
+          m.id === activeMatch.id
+            ? {
+                ...m,
+                football: data.football ?? m.football,
+                commentary: data.commentary && data.commentary.length > 0 ? data.commentary : m.commentary,
+                news: data.news && data.news.length > 0 ? data.news : m.news,
+                meta: { ...m.meta, attendance: data.attendance ?? m.meta.attendance },
+                subScoreB: data.football ? `xG* ${data.football.xgA.toFixed(2)} - ${data.football.xgB.toFixed(2)}` : m.subScoreB,
+              }
+            : m
+        )
+      );
+    };
+
+    const cached = getCachedData<SummaryPayload>(cacheKey);
+    if (cached) {
+      applySummary(cached);
+      return;
+    }
+
     let cancelled = false;
     fetch(`/api/summary?league=${encodeURIComponent(activeMatch.espnLeagueSlug)}&event=${encodeURIComponent(activeMatch.espnEventId)}`)
       .then((r) => r.json())
-      .then((data: { ok?: boolean; hasData?: boolean; football?: Match["football"]; commentary?: Match["commentary"]; news?: string[]; attendance?: string }) => {
+      .then((data: SummaryPayload) => {
         if (cancelled || !data.ok || !data.hasData) return;
-        setMatches((prev) =>
-          prev.map((m) =>
-            m.id === activeMatch.id
-              ? {
-                  ...m,
-                  football: data.football ?? m.football,
-                  commentary: data.commentary && data.commentary.length > 0 ? data.commentary : m.commentary,
-                  news: data.news && data.news.length > 0 ? data.news : m.news,
-                  meta: { ...m.meta, attendance: data.attendance ?? m.meta.attendance },
-                  subScoreB: data.football ? `xG* ${data.football.xgA.toFixed(2)} - ${data.football.xgB.toFixed(2)}` : m.subScoreB,
-                }
-              : m
-          )
-        );
+        setCachedData(cacheKey, data, 5 * 60 * 1000);
+        applySummary(data);
       })
       .catch(() => {});
     return () => {
@@ -238,8 +332,19 @@ export function PulsePitchApp() {
   const liveCount = useMemo(() => matches.filter((m) => m.status === "LIVE").length, [matches]);
 
   const handleCyclePhysics = () => {
-    setPhysicsMode((p) => (p === "full" ? "subtle" : p === "subtle" ? "off" : "full"));
+    setPhysicsMode((p) => {
+      const next = p === "full" ? "subtle" : p === "subtle" ? "off" : "full";
+      saveUserPrefs({ physicsMode: next });
+      return next;
+    });
   };
+
+  const handleOpenSeriesInArchive = useCallback((seriesName: string) => {
+    setArchiveViewMode("series");
+    saveUserPrefs({ archiveViewMode: "series" });
+    setArchiveExternalQuery(seriesName.replace(/\b20\d\d\b/g, "").trim());
+    document.getElementById("archive")?.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   const handleAskAi = (prompt: string) => {
     setExternalAiPrompt(prompt);
@@ -306,22 +411,22 @@ export function PulsePitchApp() {
 
       <Header
         sportFilter={sportFilter}
-        onSportFilter={setSportFilter}
+        onSportFilter={handleSportFilter}
         genderFilter={genderFilter}
-        onGenderFilter={setGenderFilter}
+        onGenderFilter={handleGenderFilter}
         leagueFilter={leagueFilter}
         onLeagueFilter={setLeagueFilter}
         searchQuery={searchQuery}
         onSearchQuery={setSearchQuery}
         liveCount={liveCount}
         timeZone={timeZone}
-        onTimeZone={setTimeZone}
+        onTimeZone={handleTimeZone}
         physicsMode={physicsMode}
         onCyclePhysics={handleCyclePhysics}
         onOpenAlerts={() => setAlertsOpen(true)}
         alertsEnabled={alerts.enabled}
         onMinimizeToBubble={() => setMinimized(true)}
-        onRefreshLive={syncLiveEspn}
+        onRefreshLive={() => syncLiveEspn(true)}
         isRefreshing={isRefreshing}
         favoritesCount={favorites.length}
         espnSyncedCount={espnSyncedCount}
@@ -354,6 +459,8 @@ export function PulsePitchApp() {
             onSelect={selectMatch}
             favorites={favorites}
             timeZone={timeZone}
+            viewMode={archiveViewMode}
+            onViewModeChange={handleArchiveViewMode}
           />
         </GravitySection>
 
@@ -365,6 +472,7 @@ export function PulsePitchApp() {
             onToggleFavorite={toggleFavorite}
             timeZone={timeZone}
             onAskAi={handleAskAi}
+            onOpenSeries={handleOpenSeriesInArchive}
           />
 
           {/* Directly Underneath Scoreboard: Quick Live Commentary Jump Strip */}
@@ -421,7 +529,14 @@ export function PulsePitchApp() {
 
         {/* 5) Historical Match Archive Explorer (All Cricsheet History + ESPN Past Football Dates) */}
         <GravitySection depth={0.75} physicsMode={physicsMode}>
-          <ArchiveExplorer onLoadMatch={handleLoadArchiveMatch} />
+          <ArchiveExplorer
+            onLoadMatch={handleLoadArchiveMatch}
+            viewMode={archiveViewMode}
+            onViewModeChange={handleArchiveViewMode}
+            externalQuery={archiveExternalQuery}
+            onClearExternalQuery={() => setArchiveExternalQuery(null)}
+            perfCacheEnabled={cookieConsent === "accepted"}
+          />
         </GravitySection>
 
         {/* Footer */}
@@ -429,15 +544,21 @@ export function PulsePitchApp() {
           <div className="flex items-center gap-2">
             <Zap className="h-3.5 w-3.5 text-emerald-400" />
             <span>
-              <strong className="text-slate-300">PulsePitch Live</strong> • Cricket & Football Global Hub • Designed with Google Stitch
+              <strong className="text-slate-300">PulsePitch Live</strong> • V1.0.01 • Cricket & Football Global Hub
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
-            <span>Football: 16-League Live ESPN API + Match Summaries</span>
+            <span>Football: 16-League Live ESPN API</span>
             <span>•</span>
-            <span>Cricket Archive: {cricsheetStats.totalIndexedFiles.toLocaleString()} Cricsheet indexed ({cricsheetStats.importedMatches} full cards)</span>
+            <span>Cricket Archive: {cricsheetStats.totalIndexedFiles.toLocaleString()} Cricsheet indexed</span>
             <span>•</span>
-            <span>AI: Gemini Free Tier / Local Analyst</span>
+            <button
+              onClick={() => setCookieBannerOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-200"
+            >
+              <Cookie className="h-3 w-3 text-emerald-400" />
+              Cookie Preferences{cookieConsent === "accepted" ? " (Fast Cache)" : ""}
+            </button>
           </div>
         </footer>
       </main>
@@ -468,6 +589,14 @@ export function PulsePitchApp() {
 
       {/* Live Alerts Settings Modal */}
       <AlertsModal open={alertsOpen} settings={alerts} onChange={setAlerts} onClose={() => setAlertsOpen(false)} />
+
+      {/* Performance Cookie Consent Banner */}
+      <CookieBanner
+        open={cookieBannerOpen}
+        currentConsent={cookieConsent}
+        onChoose={handleChooseCookies}
+        onClose={() => setCookieBannerOpen(false)}
+      />
     </div>
   );
 }

@@ -22,6 +22,17 @@ const FOOTBALL_FEEDS = [
   { id: "fifa", slug: "fifa.friendly", name: "FIFA International", short: "FIFA", intl: true, standings: false },
 ];
 
+// Server-side SWR caches to eliminate repeated 24-request ESPN cold waits
+const LIVE_FRESH_MS = 30_000;
+const LIVE_STALE_MS = 5 * 60_000;
+const PAST_TTL_MS = 60 * 60_000;
+const STANDINGS_TTL_MS = 5 * 60_000;
+
+const scoreCache = new Map<string, { payload: string; ts: number }>();
+const scoreInFlight = new Map<string, Promise<string>>();
+let cachedStandings: { rows: LeagueStandings[]; ts: number } | null = null;
+let standingsInFlight: Promise<LeagueStandings[]> | null = null;
+
 interface EspnCompetitor {
   homeAway?: string;
   score?: string;
@@ -80,7 +91,7 @@ function parseForm(formStr?: string): ("W" | "L" | "D" | "N")[] {
 async function fetchLeagueEvents(feed: (typeof FOOTBALL_FEEDS)[number], dateParam?: string): Promise<Match[]> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3800);
+    const timer = setTimeout(() => controller.abort(), 2500);
     const qs = dateParam && /^\d{8}$/.test(dateParam) ? `?dates=${dateParam}` : "";
     const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${feed.slug}/scoreboard${qs}`, {
       signal: controller.signal,
@@ -227,7 +238,7 @@ async function fetchLeagueStanding(feed: (typeof FOOTBALL_FEEDS)[number]): Promi
   if (!feed.standings) return null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3800);
+    const timer = setTimeout(() => controller.abort(), 2500);
     const res = await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${feed.slug}/standings`, {
       signal: controller.signal,
       next: { revalidate: 300 },
@@ -280,22 +291,32 @@ async function fetchLeagueStanding(feed: (typeof FOOTBALL_FEEDS)[number]): Promi
   }
 }
 
-export async function GET(req: NextRequest) {
-  const dateParam = req.nextUrl.searchParams.get("date")?.replace(/-/g, "").trim() || "";
-  const validDate = /^\d{8}$/.test(dateParam) ? dateParam : undefined;
-  const skipStandings = Boolean(validDate);
+async function getStandingsCached(): Promise<LeagueStandings[]> {
+  if (cachedStandings && Date.now() - cachedStandings.ts < STANDINGS_TTL_MS) {
+    return cachedStandings.rows;
+  }
+  if (standingsInFlight) return standingsInFlight;
+  standingsInFlight = Promise.all(FOOTBALL_FEEDS.filter((f) => f.standings).map(fetchLeagueStanding))
+    .then((raw) => {
+      const rows = raw.filter((s): s is LeagueStandings => s !== null);
+      if (rows.length > 0) cachedStandings = { rows, ts: Date.now() };
+      return rows;
+    })
+    .finally(() => {
+      standingsInFlight = null;
+    });
+  return standingsInFlight;
+}
 
-  const [eventGroups, standingsRaw] = await Promise.all([
+async function refreshScoresPayload(validDate?: string): Promise<string> {
+  const skipStandings = Boolean(validDate);
+  const [eventGroups, standings] = await Promise.all([
     Promise.all(FOOTBALL_FEEDS.map((f) => fetchLeagueEvents(f, validDate))),
-    skipStandings
-      ? Promise.resolve([])
-      : Promise.all(FOOTBALL_FEEDS.filter((f) => f.standings).map(fetchLeagueStanding)),
+    skipStandings ? Promise.resolve([] as LeagueStandings[]) : getStandingsCached(),
   ]);
 
   const matches = eventGroups.flat();
-  const standings = standingsRaw.filter((s): s is LeagueStandings => s !== null);
-
-  return NextResponse.json({
+  const payload = JSON.stringify({
     ok: true,
     date: validDate || null,
     fetchedAt: new Date().toISOString(),
@@ -304,5 +325,57 @@ export async function GET(req: NextRequest) {
     totalEspnMatches: matches.length,
     matches,
     standings,
+  });
+
+  const key = validDate || "LIVE";
+  if (scoreCache.size > 40) {
+    const oldest = scoreCache.keys().next().value;
+    if (oldest) scoreCache.delete(oldest);
+  }
+  scoreCache.set(key, { payload, ts: Date.now() });
+  return payload;
+}
+
+export async function GET(req: NextRequest) {
+  const dateParam = req.nextUrl.searchParams.get("date")?.replace(/-/g, "").trim() || "";
+  const validDate = /^\d{8}$/.test(dateParam) ? dateParam : undefined;
+  const key = validDate || "LIVE";
+  const cacheControl = validDate
+    ? "public, s-maxage=3600, stale-while-revalidate=7200"
+    : "public, s-maxage=30, stale-while-revalidate=120";
+
+  const hit = scoreCache.get(key);
+  const age = hit ? Date.now() - hit.ts : Infinity;
+  const freshMs = validDate ? PAST_TTL_MS : LIVE_FRESH_MS;
+  const staleMs = validDate ? PAST_TTL_MS * 2 : LIVE_STALE_MS;
+
+  if (hit && age < freshMs) {
+    return new NextResponse(hit.payload, {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": cacheControl, "X-PulsePitch-Cache": "HIT" },
+    });
+  }
+
+  // SWR: return stale live scores instantly while refreshing in the background
+  if (hit && age < staleMs) {
+    if (!scoreInFlight.has(key)) {
+      const p = refreshScoresPayload(validDate).finally(() => scoreInFlight.delete(key));
+      scoreInFlight.set(key, p);
+    }
+    return new NextResponse(hit.payload, {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": cacheControl, "X-PulsePitch-Cache": "STALE" },
+    });
+  }
+
+  let promise = scoreInFlight.get(key);
+  if (!promise) {
+    promise = refreshScoresPayload(validDate).finally(() => scoreInFlight.delete(key));
+    scoreInFlight.set(key, promise);
+  }
+  const payload = await promise;
+  return new NextResponse(payload, {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": cacheControl, "X-PulsePitch-Cache": "MISS" },
   });
 }
