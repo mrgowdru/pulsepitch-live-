@@ -42,6 +42,7 @@ import { MyTeamModal, type SavedCricketPick, type SavedFootballPick } from "./My
 import { PlayerDossierModal, type DossierTarget } from "./PlayerDossierModal";
 import { FOOTBALL_STARS } from "@/data/footballPlayers";
 import { loadCloudUserData, saveCloudUserData, subscribeAuth } from "@/lib/accountSync";
+import { setScrollRefreshRate } from "@/lib/scrollFrameLoop";
 import type { User } from "firebase/auth";
 
 export function PulsePitchApp() {
@@ -172,12 +173,13 @@ export function PulsePitchApp() {
     }
   }, []);
 
-  // Sync appearance settings (Plain / Gaussian Blur / Liquid Glass, Background Opacity, Font Style) live on <html>
+  // Sync appearance settings (Plain / Gaussian Blur / Liquid Glass, Background Opacity, Font Style, Refresh Rate) live on <html>
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-surface-mode", appearance.surfaceMode);
     root.setAttribute("data-font-style", appearance.fontStyle);
     root.style.setProperty("--glass-opacity", String(appearance.bgOpacity));
+    setScrollRefreshRate(appearance.refreshRate || 60);
     try {
       window.localStorage.setItem("pp_appearance", JSON.stringify(appearance));
     } catch {}
@@ -861,7 +863,7 @@ export function PulsePitchApp() {
           <div className="flex items-center gap-2">
             <Zap className="h-3.5 w-3.5 text-emerald-400" />
             <span>
-              <strong className="text-slate-300">PulsePitch Live</strong> • V1.0.01 • Cricket & Football Global Hub
+              <strong className="text-slate-300">PulsePitch Live</strong> • V1.0.02 • Cricket & Football Global Hub
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">

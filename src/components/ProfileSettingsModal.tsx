@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Clock,
   Cloud,
+  Gauge,
   Globe,
   Layers,
   Mail,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { TIMEZONES, cn } from "@/lib/format";
+import type { RefreshRateHz } from "@/lib/scrollFrameLoop";
 import type { PhysicsMode } from "@/types/sports";
 
 export type SurfaceMode = "plain" | "blur" | "liquid";
@@ -27,6 +29,7 @@ export interface AppearanceSettings {
   bgOpacity: number; // 0.25 to 1.0
   fontStyle: FontStyleMode;
   language: string;
+  refreshRate: RefreshRateHz;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -34,6 +37,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   bgOpacity: 0.62,
   fontStyle: "clean",
   language: "en",
+  refreshRate: 60,
 };
 
 const LANGUAGES = [
@@ -328,6 +332,39 @@ export function ProfileSettingsModal({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* 6b. Refresh Rate Selector (60Hz / 90Hz / 120Hz / 144Hz) */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between font-mono text-[10px]">
+                  <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-400">
+                    <Gauge className="h-3.5 w-3.5 text-emerald-400" />
+                    Refresh Rate (Scroll &amp; Motion)
+                  </span>
+                  <span className="font-bold text-emerald-300 tabular">
+                    {appearance.refreshRate}Hz
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {([60, 90, 120, 144] as const).map((hz) => (
+                    <button
+                      key={hz}
+                      type="button"
+                      onClick={() => onAppearanceChange({ ...appearance, refreshRate: hz })}
+                      className={cn(
+                        "rounded-xl border px-2 py-1.5 font-mono text-xs font-bold transition",
+                        appearance.refreshRate === hz
+                          ? "border-emerald-400/65 bg-emerald-500/22 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+                          : "border-white/10 bg-white/[0.04] text-slate-300 hover:text-white"
+                      )}
+                    >
+                      {hz}Hz
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-[9px] text-slate-500">
+                  Default 60Hz. Actual frame rate caps automatically at your device&apos;s display Hz.
+                </p>
               </div>
 
               {/* 7. Language & Time Zone (VPN override supported!) */}

@@ -33,43 +33,64 @@ html[data-font-style="serif"] body {
   font-family: Georgia, Cambria, "Times New Roman", Times, serif;
 }
 
+html {
+  background: #050914;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  background: #050914;
+  color: #f8fafc;
+  min-height: 100vh;
+}
+
+.gpu-section {
+  contain: layout style;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
 /* ===== SURFACE MODES: Liquid Glass (default) / Gaussian Blur / Plain ===== */
 .liquid-glass {
   background: linear-gradient(
     145deg,
     rgba(24, 34, 58, var(--glass-opacity)) 0%,
-    rgba(11, 17, 32, calc(var(--glass-opacity) * 0.86)) 55%,
+    rgba(11, 17, 32, calc(var(--glass-opacity) * 0.90)) 55%,
     rgba(15, 25, 45, var(--glass-opacity)) 100%
   );
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    0 22px 48px -18px rgba(0, 0, 0, 0.72);
+    0 18px 40px -18px rgba(0, 0, 0, 0.72);
+  transform: translateZ(0);
 }
 
+/* High-frequency repeated cards (MatchRibbon, etc.): NO nested backdrop-filter so scroll hits 60/90/120/144Hz effortlessly */
 .liquid-glass-subtle {
   background: linear-gradient(
     160deg,
-    rgba(22, 32, 54, calc(var(--glass-opacity) * 0.74)) 0%,
-    rgba(9, 14, 26, calc(var(--glass-opacity) * 0.78)) 100%
+    rgba(22, 32, 54, calc(var(--glass-opacity) * 0.88)) 0%,
+    rgba(9, 14, 26, calc(var(--glass-opacity) * 0.92)) 100%
   );
-  backdrop-filter: blur(16px) saturate(170%);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 12px 30px -12px rgba(0, 0, 0, 0.55);
+    0 10px 24px -12px rgba(0, 0, 0, 0.55);
 }
 
-html[data-surface-mode="blur"] .liquid-glass,
-html[data-surface-mode="blur"] .liquid-glass-subtle {
+html[data-surface-mode="blur"] .liquid-glass {
   background: rgba(12, 19, 36, var(--glass-opacity));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 16px 36px -16px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 32px -16px rgba(0, 0, 0, 0.65);
+}
+
+html[data-surface-mode="blur"] .liquid-glass-subtle {
+  background: rgba(12, 19, 36, calc(var(--glass-opacity) * 0.92));
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.55);
 }
 
 html[data-surface-mode="plain"] .liquid-glass,
@@ -84,25 +105,26 @@ html[data-surface-mode="plain"] .liquid-glass-modal {
 }
 
 .liquid-glass-nav {
-  background: rgba(5, 9, 20, 0.88);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  background: rgba(5, 9, 20, 0.90);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.82);
+  transform: translateZ(0);
 }
 
 .liquid-glass-modal {
   background: linear-gradient(
     155deg,
-    rgba(16, 24, 44, 0.90) 0%,
-    rgba(7, 12, 24, 0.94) 100%
+    rgba(16, 24, 44, 0.93) 0%,
+    rgba(7, 12, 24, 0.96) 100%
   );
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 28px 72px -12px rgba(0, 0, 0, 0.92);
+    0 24px 64px -12px rgba(0, 0, 0, 0.92);
 }
 
 .tabular {

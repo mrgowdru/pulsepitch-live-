@@ -1,9 +1,9 @@
 "use client";
 
-import { ReactNode } from "react";
-import { motion, useScroll, useSpring, useTransform, useVelocity } from "framer-motion";
+import { ReactNode, useEffect, useRef } from "react";
 import type { PhysicsMode } from "@/types/sports";
-import { GRAVITY_SPRING, physicsMultiplier } from "@/lib/physics";
+import { physicsMultiplier } from "@/lib/physics";
+import { subscribeScrollVelocity } from "@/lib/scrollFrameLoop";
 
 interface GravitySectionProps {
   children: ReactNode;
@@ -13,9 +13,9 @@ interface GravitySectionProps {
 }
 
 /**
- * Scroll-driven gravitational physics container:
- * Scroll velocity introduces inertia lag (y), subtle elastic tilt (rotateX),
- * and micro compression (scaleY) that settles back with spring damping.
+ * Hardware-accelerated scroll inertia container:
+ * Driven by a single passive scroll listener + Hz-paced RAF loop (60/90/120/144Hz).
+ * Uses pure GPU translate3d ONLY (zero layout reflow, zero skew raster thrashing, zero React re-renders).
  */
 export function GravitySection({
   children,
@@ -23,35 +23,40 @@ export function GravitySection({
   className = "",
   physicsMode,
 }: GravitySectionProps) {
-  const { scrollY } = useScroll();
-  const velocity = useVelocity(scrollY);
-  const smoothVel = useSpring(velocity, GRAVITY_SPRING);
+  const ref = useRef<HTMLDivElement | null>(null);
   const mult = physicsMultiplier(physicsMode);
 
-  const y = useTransform(smoothVel, (v) => {
-    if (mult === 0) return 0;
-    const clamped = Math.max(-2400, Math.min(2400, v));
-    return (clamped / 160) * depth * mult;
-  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (mult === 0) {
+      el.style.transform = "";
+      el.style.willChange = "auto";
+      return;
+    }
 
-  const skewY = useTransform(smoothVel, (v) => {
-    if (mult === 0) return 0;
-    const clamped = Math.max(-2200, Math.min(2200, v));
-    return (clamped / 2200) * 1.15 * depth * mult;
-  });
+    el.style.willChange = "transform";
+    const unsub = subscribeScrollVelocity((vel) => {
+      if (vel === 0) {
+        el.style.transform = "translate3d(0, 0, 0)";
+        return;
+      }
+      const offsetY = (vel / 190) * depth * mult;
+      el.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
+    });
 
-  const scale = useTransform(smoothVel, (v) => {
-    if (mult === 0) return 1;
-    const abs = Math.min(2400, Math.abs(v));
-    return 1 - (abs / 2400) * 0.012 * mult;
-  });
+    return () => {
+      unsub();
+      if (el) {
+        el.style.transform = "";
+        el.style.willChange = "auto";
+      }
+    };
+  }, [depth, mult]);
 
   return (
-    <motion.div
-      style={physicsMode === "off" ? undefined : { y, skewY, scale, willChange: "transform" }}
-      className={className}
-    >
+    <div ref={ref} className={`gpu-section ${className}`}>
       {children}
-    </motion.div>
+    </div>
   );
 }
