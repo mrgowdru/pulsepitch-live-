@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Clock,
+  Cloud,
   Globe,
   Layers,
   Mail,
   Orbit,
   Palette,
   SlidersHorizontal,
+  Trophy,
   Type,
   UserRound,
   X,
@@ -58,6 +60,10 @@ interface ProfileSettingsModalProps {
   appearance: AppearanceSettings;
   onAppearanceChange: (next: AppearanceSettings) => void;
   onOpenTeamsModal: () => void;
+  onOpenMyTeam: () => void;
+  onOpenAuth: () => void;
+  myTeamCount: string;
+  cloudUserEmail?: string | null;
 }
 
 export function ProfileSettingsModal({
@@ -74,6 +80,10 @@ export function ProfileSettingsModal({
   appearance,
   onAppearanceChange,
   onOpenTeamsModal,
+  onOpenMyTeam,
+  onOpenAuth,
+  myTeamCount,
+  cloudUserEmail,
 }: ProfileSettingsModalProps) {
   const [draftEmail, setDraftEmail] = useState(email);
   const [draftNick, setDraftNick] = useState(nickname);
@@ -130,6 +140,49 @@ export function ProfileSettingsModal({
             </div>
 
             <div className="mt-4 space-y-4">
+              {/* Quick Actions: My Team (Dream XI) + Cross-Device Sign-In */}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenMyTeam();
+                  }}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/12 px-3.5 py-2.5 text-left transition hover:bg-amber-500/20"
+                >
+                  <div className="flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-amber-300" />
+                    <div>
+                      <div className="text-xs font-bold text-white">My Team (XI)</div>
+                      <div className="font-mono text-[9px] text-amber-200">{myTeamCount}</div>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px] text-amber-300">Open →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuth();
+                  }}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/40 bg-cyan-500/12 px-3.5 py-2.5 text-left transition hover:bg-cyan-500/20"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Cloud className="h-4 w-4 shrink-0 text-cyan-300" />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-white">
+                        {cloudUserEmail ? "Cloud Sync On" : "Sign In / Sync"}
+                      </div>
+                      <div className="truncate font-mono text-[9px] text-cyan-200">
+                        {cloudUserEmail || "Google • Apple • MS • Email"}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px] text-cyan-300">→</span>
+                </button>
+              </div>
+
               {/* 1. Gmail Detail */}
               <div>
                 <label className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">

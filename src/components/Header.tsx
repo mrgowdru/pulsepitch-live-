@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, Clock, Compass, Heart, Orbit, PictureInPicture2, RefreshCw, Search, UserRound, Zap } from "lucide-react";
+import { ArrowLeft, Bell, Clock, Compass, Heart, Orbit, PictureInPicture2, RefreshCw, Search, Trophy, UserRound, Zap } from "lucide-react";
 import { FEATURED_LEAGUE_CHIPS } from "@/data/leagues";
 import { TIMEZONES, cn } from "@/lib/format";
 import type { GenderFilter, PhysicsMode } from "@/types/sports";
@@ -31,6 +31,7 @@ interface HeaderProps {
   onBack: () => void;
   canGoBack: boolean;
   onOpenProfile: () => void;
+  onOpenMyTeam: () => void;
   profileLabel?: string;
 }
 
@@ -58,6 +59,7 @@ export function Header({
   onBack,
   canGoBack,
   onOpenProfile,
+  onOpenMyTeam,
   profileLabel,
 }: HeaderProps) {
   const activeTz = TIMEZONES.find((t) => t.id === timeZone) || TIMEZONES[0];
@@ -167,6 +169,15 @@ export function Header({
             >
               Archive
             </a>
+            <button
+              onClick={onOpenMyTeam}
+              title="Build My Cricket XI & My Football XI with 3D player stats"
+              aria-label="Open My Team builder"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/14 px-2.5 text-[11px] font-bold text-amber-100 transition hover:bg-amber-500/24"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-300" />
+              <span className="hidden lg:inline">My Team</span>
+            </button>
             <button
               onClick={onOpenProfile}
               title="Favorite teams, IP region & optional Gmail profile"

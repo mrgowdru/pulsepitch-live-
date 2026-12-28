@@ -119,6 +119,8 @@ export interface UserProfile {
   countryName: string;
   favSport: "all" | "cricket" | "football";
   favNationalTeam: string;
+  favNationalCricket: string;
+  favNationalFootball: string;
   favClubs: string[];
   updatedAt: string;
 }

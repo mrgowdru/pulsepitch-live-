@@ -16,6 +16,7 @@ interface OnboardingModalProps {
     countryCode: string;
     countryName: string;
     defaultNationalTeam: string;
+    defaultFootballTeam: string;
     timeZone: string;
   };
   initialProfile: UserProfile | null;
@@ -31,18 +32,24 @@ export function OnboardingModal({
   onClose,
 }: OnboardingModalProps) {
   const [favSport, setFavSport] = useState<"all" | "cricket" | "football">(initialProfile?.favSport ?? "all");
-  const [favNationalTeam, setFavNationalTeam] = useState(
-    initialProfile?.favNationalTeam || detectedCountry.defaultNationalTeam || "India"
+  const [favNationalCricket, setFavNationalCricket] = useState(
+    initialProfile?.favNationalCricket || initialProfile?.favNationalTeam || detectedCountry.defaultNationalTeam || "India"
+  );
+  const [favNationalFootball, setFavNationalFootball] = useState(
+    initialProfile?.favNationalFootball || detectedCountry.defaultFootballTeam || "India"
   );
   const [favClubs, setFavClubs] = useState<string[]>(initialProfile?.favClubs ?? []);
   const [email, setEmail] = useState(initialProfile?.email ?? "");
   const [emailError, setEmailError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!initialProfile?.favNationalTeam && detectedCountry.defaultNationalTeam) {
-      setFavNationalTeam(detectedCountry.defaultNationalTeam);
+    if (!initialProfile?.favNationalCricket && detectedCountry.defaultNationalTeam) {
+      setFavNationalCricket(detectedCountry.defaultNationalTeam);
     }
-  }, [detectedCountry.defaultNationalTeam, initialProfile?.favNationalTeam]);
+    if (!initialProfile?.favNationalFootball && detectedCountry.defaultFootballTeam) {
+      setFavNationalFootball(detectedCountry.defaultFootballTeam);
+    }
+  }, [detectedCountry.defaultNationalTeam, detectedCountry.defaultFootballTeam, initialProfile?.favNationalCricket, initialProfile?.favNationalFootball]);
 
   const toggleClub = (club: string) => {
     setFavClubs((prev) => (prev.includes(club) ? prev.filter((c) => c !== club) : [...prev, club]));
@@ -63,7 +70,9 @@ export function OnboardingModal({
       countryCode: detectedCountry.countryCode,
       countryName: detectedCountry.countryName,
       favSport,
-      favNationalTeam,
+      favNationalTeam: favNationalCricket,
+      favNationalCricket,
+      favNationalFootball,
       favClubs,
       updatedAt: new Date().toISOString(),
     });
@@ -149,23 +158,42 @@ export function OnboardingModal({
               </div>
             </div>
 
-            {/* Favorite National Team */}
-            <div className="mt-4">
-              <label className="mb-2 block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                2. Favorite National Team (auto-selected from IP)
-              </label>
-              <select
-                value={favNationalTeam}
-                onChange={(e) => setFavNationalTeam(e.target.value)}
-                aria-label="Choose your favorite national team"
-                className="w-full rounded-2xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-emerald-400/60"
-              >
-                {NATIONAL_TEAM_OPTIONS.map((t) => (
-                  <option key={t} value={t} className="bg-[#0b1222]">
-                    {t}
-                  </option>
-                ))}
-              </select>
+            {/* Separate Favorite National Teams for Cricket & Football */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                  2a. Cricket National Team
+                </label>
+                <select
+                  value={favNationalCricket}
+                  onChange={(e) => setFavNationalCricket(e.target.value)}
+                  aria-label="Favorite cricket national team"
+                  className="w-full rounded-2xl border border-emerald-400/25 bg-slate-950/75 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-emerald-400/60"
+                >
+                  {NATIONAL_TEAM_OPTIONS.map((t) => (
+                    <option key={t} value={t} className="bg-[#0b1222]">
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                  2b. Football National Team
+                </label>
+                <select
+                  value={favNationalFootball}
+                  onChange={(e) => setFavNationalFootball(e.target.value)}
+                  aria-label="Favorite football national team"
+                  className="w-full rounded-2xl border border-sky-400/25 bg-slate-950/75 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-400/60"
+                >
+                  {NATIONAL_TEAM_OPTIONS.map((t) => (
+                    <option key={t} value={t} className="bg-[#0b1222]">
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Favorite League / Club Teams */}

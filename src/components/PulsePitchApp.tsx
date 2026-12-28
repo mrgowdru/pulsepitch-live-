@@ -37,6 +37,12 @@ import { ArchiveExplorer } from "./ArchiveExplorer";
 import { CookieBanner } from "./CookieBanner";
 import { OnboardingModal } from "./OnboardingModal";
 import { ProfileSettingsModal, DEFAULT_APPEARANCE, type AppearanceSettings } from "./ProfileSettingsModal";
+import { AuthModal } from "./AuthModal";
+import { MyTeamModal, type SavedCricketPick, type SavedFootballPick } from "./MyTeamModal";
+import { PlayerDossierModal, type DossierTarget } from "./PlayerDossierModal";
+import { FOOTBALL_STARS } from "@/data/footballPlayers";
+import { loadCloudUserData, saveCloudUserData, subscribeAuth } from "@/lib/accountSync";
+import type { User } from "firebase/auth";
 
 export function PulsePitchApp() {
   const [matches, setMatches] = useState<Match[]>([...CRICSHEET_MATCHES]);
@@ -52,12 +58,19 @@ export function PulsePitchApp() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [myTeamOpen, setMyTeamOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [myCricketTeam, setMyCricketTeam] = useState<SavedCricketPick[]>([]);
+  const [myFootballTeam, setMyFootballTeam] = useState<SavedFootballPick[]>([]);
+  const [dossierTarget, setDossierTarget] = useState<DossierTarget | null>(null);
   const [highlightReactions, setHighlightReactions] = useState(false);
   const [appearance, setAppearance] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
   const [detectedCountry, setDetectedCountry] = useState({
     countryCode: "IN",
     countryName: "India",
     defaultNationalTeam: "India",
+    defaultFootballTeam: "India",
     timeZone: "Asia/Kolkata",
   });
   const [liveCricketConfigured, setLiveCricketConfigured] = useState<boolean | null>(null);
@@ -96,6 +109,10 @@ export function PulsePitchApp() {
       }
       const rawPhys = window.localStorage.getItem("pp_physics");
       if (rawPhys === "full" || rawPhys === "subtle" || rawPhys === "off") setPhysicsMode(rawPhys);
+      const rawCT = window.localStorage.getItem("pp_my_cricket_xi");
+      if (rawCT) setMyCricketTeam(JSON.parse(rawCT) as SavedCricketPick[]);
+      const rawFT = window.localStorage.getItem("pp_my_football_xi");
+      if (rawFT) setMyFootballTeam(JSON.parse(rawFT) as SavedFootballPick[]);
     } catch {}
 
     let hasProfile = false;
@@ -114,12 +131,13 @@ export function PulsePitchApp() {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
     fetch(`/api/geo?tz=${encodeURIComponent(tz)}`)
       .then((r) => r.json())
-      .then((geo: { ok?: boolean; countryCode?: string; countryName?: string; defaultNationalTeam?: string; timeZone?: string }) => {
+      .then((geo: { ok?: boolean; countryCode?: string; countryName?: string; defaultNationalTeam?: string; defaultFootballTeam?: string; timeZone?: string }) => {
         if (geo.ok && geo.countryCode && geo.defaultNationalTeam) {
           setDetectedCountry({
             countryCode: geo.countryCode,
             countryName: geo.countryName || geo.countryCode,
             defaultNationalTeam: geo.defaultNationalTeam,
+            defaultFootballTeam: geo.defaultFootballTeam || geo.defaultNationalTeam,
             timeZone: geo.timeZone || tz,
           });
           if (!hasProfile && geo.timeZone) {
@@ -168,6 +186,56 @@ export function PulsePitchApp() {
     } catch {}
   }, []);
 
+  // Subscribe to Firebase Auth & hydrate cloud data across devices when signed in
+  useEffect(() => {
+    const unsub = subscribeAuth(async (u) => {
+      setCloudUser(u);
+      if (!u) return;
+      try {
+        const cloud = await loadCloudUserData(u.uid);
+        if (!cloud) return;
+        if (cloud.profile) setUserProfile(cloud.profile as unknown as UserProfile);
+        if (cloud.appearance) setAppearance({ ...DEFAULT_APPEARANCE, ...(cloud.appearance as unknown as Partial<AppearanceSettings>) });
+        if (Array.isArray(cloud.myCricketTeam)) setMyCricketTeam(cloud.myCricketTeam as SavedCricketPick[]);
+        if (Array.isArray(cloud.myFootballTeam)) setMyFootballTeam(cloud.myFootballTeam as SavedFootballPick[]);
+        if (Array.isArray(cloud.favorites)) setFavorites(cloud.favorites);
+        if (cloud.timeZone) setTimeZone(cloud.timeZone);
+        if (cloud.physicsMode === "full" || cloud.physicsMode === "subtle" || cloud.physicsMode === "off") setPhysicsMode(cloud.physicsMode);
+      } catch {}
+    });
+    return unsub;
+  }, []);
+
+  const syncCloud = useCallback(
+    (patch: Record<string, unknown>) => {
+      if (!cloudUser) return;
+      saveCloudUserData(cloudUser.uid, { ...patch, updatedAt: new Date().toISOString() }).catch(() => {});
+    },
+    [cloudUser]
+  );
+
+  const handleCricketTeamChange = useCallback(
+    (next: SavedCricketPick[]) => {
+      setMyCricketTeam(next);
+      try {
+        window.localStorage.setItem("pp_my_cricket_xi", JSON.stringify(next));
+      } catch {}
+      syncCloud({ myCricketTeam: next });
+    },
+    [syncCloud]
+  );
+
+  const handleFootballTeamChange = useCallback(
+    (next: SavedFootballPick[]) => {
+      setMyFootballTeam(next);
+      try {
+        window.localStorage.setItem("pp_my_football_xi", JSON.stringify(next));
+      } catch {}
+      syncCloud({ myFootballTeam: next });
+    },
+    [syncCloud]
+  );
+
   const handleSaveIdentity = useCallback((email: string, nickname: string) => {
     setUserProfile((prev) => {
       const next: UserProfile = {
@@ -175,7 +243,9 @@ export function PulsePitchApp() {
         countryCode: prev?.countryCode || detectedCountry.countryCode,
         countryName: prev?.countryName || detectedCountry.countryName,
         favSport: prev?.favSport || "all",
-        favNationalTeam: prev?.favNationalTeam || detectedCountry.defaultNationalTeam,
+        favNationalTeam: prev?.favNationalCricket || prev?.favNationalTeam || detectedCountry.defaultNationalTeam,
+        favNationalCricket: prev?.favNationalCricket || prev?.favNationalTeam || detectedCountry.defaultNationalTeam,
+        favNationalFootball: prev?.favNationalFootball || detectedCountry.defaultFootballTeam,
         favClubs: prev?.favClubs ?? [],
         email: email || undefined,
         displayName: nickname || (email ? email.split("@")[0] : undefined),
@@ -184,9 +254,10 @@ export function PulsePitchApp() {
       try {
         window.localStorage.setItem("pp_profile", JSON.stringify(next));
       } catch {}
+      syncCloud({ profile: next });
       return next;
     });
-  }, [detectedCountry]);
+  }, [detectedCountry, syncCloud]);
 
   const handleOpenReactions = useCallback(() => {
     setHighlightReactions(true);
@@ -331,7 +402,8 @@ export function PulsePitchApp() {
   };
 
   const filteredMatches = useMemo(() => {
-    const favNat = userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam;
+    const favNatCricket = userProfile?.favNationalCricket || userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam;
+    const favNatFootball = userProfile?.favNationalFootball || detectedCountry.defaultFootballTeam;
     const favClubs = userProfile?.favClubs ?? [];
     const list = matches.filter((m) => {
       if (sportFilter === "cricket" && m.sport !== "cricket") return false;
@@ -375,8 +447,9 @@ export function PulsePitchApp() {
 
     const rankMatch = (m: Match): number => {
       const isRealLive = m.status === "LIVE" && (m.source === "espn-live" || m.source === "cricketdata-live");
+      const sportFavNat = m.sport === "cricket" ? favNatCricket : favNatFootball;
       const isFavTeam =
-        matchMatchesFavorite(m, favNat) || favClubs.some((c) => matchMatchesFavorite(m, c));
+        matchMatchesFavorite(m, sportFavNat) || favClubs.some((c) => matchMatchesFavorite(m, c));
       if (isRealLive && isFavTeam) return 0;
       if (isRealLive) return 1;
       if (m.source !== "archive-demo" && isFavTeam) return 2;
@@ -385,7 +458,7 @@ export function PulsePitchApp() {
     };
 
     return list.sort((a, b) => rankMatch(a) - rankMatch(b));
-  }, [matches, sportFilter, genderFilter, leagueFilter, searchQuery, favorites, userProfile, detectedCountry.defaultNationalTeam]);
+  }, [matches, sportFilter, genderFilter, leagueFilter, searchQuery, favorites, userProfile, detectedCountry.defaultNationalTeam, detectedCountry.defaultFootballTeam]);
 
   const activeMatch = useMemo(
     () => matches.find((m) => m.id === selectedId) || filteredMatches[0] || matches[0],
@@ -490,6 +563,22 @@ export function PulsePitchApp() {
       setAiOpen(false);
       return;
     }
+    if (dossierTarget) {
+      setDossierTarget(null);
+      return;
+    }
+    if (myTeamOpen) {
+      setMyTeamOpen(false);
+      return;
+    }
+    if (authOpen) {
+      setAuthOpen(false);
+      return;
+    }
+    if (profileOpen) {
+      setProfileOpen(false);
+      return;
+    }
     if (selectedPlayer) {
       setSelectedPlayer(null);
       return;
@@ -512,7 +601,7 @@ export function PulsePitchApp() {
     if (window.history.length > 1) {
       window.history.back();
     }
-  }, [minimized, aiOpen, selectedPlayer, alertsOpen, matchHistory]);
+  }, [minimized, aiOpen, selectedPlayer, alertsOpen, matchHistory, dossierTarget, myTeamOpen, authOpen, profileOpen]);
 
   const handleLoadArchiveMatch = useCallback((match: Match) => {
     setMatches((prev) => {
@@ -523,6 +612,16 @@ export function PulsePitchApp() {
   }, [selectMatch]);
 
   const handleSelectPlayer = (name: string, team: string, role?: string) => {
+    const clean = name.replace(/\s*(\(c\)|\(wk\)|\*)/gi, "").trim();
+    if (activeMatch.sport === "cricket") {
+      setDossierTarget({ sport: "cricket", playerId: clean, playerName: clean, fallbackTeams: [team] });
+      return;
+    }
+    const star = FOOTBALL_STARS.find((f) => f.name.toLowerCase().includes(clean.toLowerCase()) || clean.toLowerCase().includes(f.name.split(" ").slice(-1)[0].toLowerCase()));
+    if (star) {
+      setDossierTarget({ sport: "football", player: star });
+      return;
+    }
     setSelectedPlayer(getPlayerProfile(name, team, activeMatch.sport, role));
   };
 
@@ -552,9 +651,10 @@ export function PulsePitchApp() {
         favoritesCount={favorites.length}
         espnSyncedCount={espnSyncedCount}
         onBack={handleBack}
-        canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen || profileOpen}
+        canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen || profileOpen || myTeamOpen || authOpen || Boolean(dossierTarget)}
         onOpenProfile={() => setProfileOpen(true)}
-        profileLabel={userProfile?.displayName || userProfile?.favNationalTeam || detectedCountry.defaultNationalTeam}
+        onOpenMyTeam={() => setMyTeamOpen(true)}
+        profileLabel={userProfile?.displayName || cloudUser?.displayName || (userProfile?.favNationalCricket || detectedCountry.defaultNationalTeam)}
       />
 
       {/* Live Toast Alert */}
@@ -768,7 +868,7 @@ export function PulsePitchApp() {
       <ProfileSettingsModal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
-        email={userProfile?.email ?? ""}
+        email={cloudUser?.email || userProfile?.email || ""}
         nickname={userProfile?.displayName ?? ""}
         onSaveIdentity={handleSaveIdentity}
         timeZone={timeZone}
@@ -779,7 +879,34 @@ export function PulsePitchApp() {
         appearance={appearance}
         onAppearanceChange={setAppearance}
         onOpenTeamsModal={() => setOnboardingOpen(true)}
+        onOpenMyTeam={() => setMyTeamOpen(true)}
+        onOpenAuth={() => setAuthOpen(true)}
+        myTeamCount={`Cricket ${myCricketTeam.length}/11 • Football ${myFootballTeam.length}/11`}
+        cloudUserEmail={cloudUser?.email}
       />
+
+      {/* Cross-Device Account Login (Google / Apple / Microsoft / Email+Password via Firebase) */}
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        user={cloudUser}
+        onAuthChange={setCloudUser}
+        onSaveLocalEmail={(em) => handleSaveIdentity(em, userProfile?.displayName || em.split("@")[0])}
+      />
+
+      {/* My Team Dream XI Builder (Separate Cricket XI & Football XI) */}
+      <MyTeamModal
+        open={myTeamOpen}
+        onClose={() => setMyTeamOpen(false)}
+        cricketTeam={myCricketTeam}
+        footballTeam={myFootballTeam}
+        onCricketTeamChange={handleCricketTeamChange}
+        onFootballTeamChange={handleFootballTeamChange}
+        onOpenDossier={(t) => setDossierTarget(t)}
+      />
+
+      {/* Whole-Page Player Deep-Dive: 1/4 3D Crossed-Arms Hologram + Jersey Switcher | 3/4 Monthly/Yearly/Career Stats */}
+      <PlayerDossierModal target={dossierTarget} onClose={() => setDossierTarget(null)} />
     </div>
   );
 }
