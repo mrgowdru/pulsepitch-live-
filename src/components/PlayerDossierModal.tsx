@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { Activity, Loader2, X } from "lucide-react";
 import type { AggregatedCricketPlayer, CricketStatBucket } from "@/app/api/players/cricket/route";
 import type { FootballRosterPlayer } from "@/data/footballPlayers";
 import { getJerseysForTeams, type JerseySkin } from "@/lib/jerseys";
@@ -162,10 +162,24 @@ export function PlayerDossierModal({ target, onClose }: PlayerDossierModalProps)
   const activeCricketMonth: CricketStatBucket | null =
     target?.sport === "cricket" && cricketData ? cricketData.months[selectedMonth] ?? null : null;
 
-  const fetchAiScout = async () => {
+  const fetchAiScout = async (signal?: AbortSignal) => {
     if (!target) return;
+    const reportKey = `${target.sport}:${target.sport === "cricket" ? target.playerId : target.player.id}:${selectedMonth}`;
+    try {
+      const rawCache = window.sessionStorage.getItem("pp_session_ai_reports");
+      const cache: Record<string, string> = rawCache ? JSON.parse(rawCache) : {};
+      if (cache[reportKey] && !signal) {
+        setAiInsight(cache[reportKey]);
+        return;
+      }
+    } catch {}
+
     setAiLoading(true);
     try {
+      let userKey = "";
+      try {
+        userKey = window.sessionStorage.getItem("pp_user_ai_key") || "";
+      } catch {}
       const summary =
         target.sport === "cricket" && cricketData
           ? `Career: ${cricketData.career.r} runs, Avg ${cricketData.career.avg}, SR ${cricketData.career.sr}, ${cricketData.career.w} wkts. 2026: ${cricketData.year2026.r} runs, ${cricketData.year2026.f6} 6s, ${cricketData.year2026.f4} 4s. ${selectedMonth}: ${activeCricketMonth ? `${activeCricketMonth.r} runs (${activeCricketMonth.b}b), Avg ${activeCricketMonth.avg}, SR ${activeCricketMonth.sr}, 6s:${activeCricketMonth.f6}, 4s:${activeCricketMonth.f4}, 1s:${activeCricketMonth.s1}, 2s:${activeCricketMonth.s2}, dots:${activeCricketMonth.dots}` : "No matches played"}.`
@@ -174,17 +188,45 @@ export function PlayerDossierModal({ target, onClose }: PlayerDossierModalProps)
             : "";
       const res = await fetch("/api/players/ai-stats", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: playerName, sport: target.sport, teams, statsSummary: summary }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(userKey ? { "x-user-ai-key": userKey } : {}),
+        },
+        body: JSON.stringify({
+          name: playerName,
+          sport: target.sport,
+          teams,
+          statsSummary: summary,
+          monthLabel: `${MONTH_LABELS[selectedMonth] || selectedMonth} 2026`,
+        }),
+        signal,
       });
       const d = (await res.json()) as { insight?: string };
-      setAiInsight(d.insight || "No scouting report available.");
-    } catch {
-      setAiInsight("Could not reach Gemini scouting service.");
+      const text = d.insight || "No scouting report available.";
+      setAiInsight(text);
+      try {
+        const rawCache = window.sessionStorage.getItem("pp_session_ai_reports");
+        const cache: Record<string, string> = rawCache ? JSON.parse(rawCache) : {};
+        cache[reportKey] = text;
+        window.sessionStorage.setItem("pp_session_ai_reports", JSON.stringify(cache));
+      } catch {}
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setAiInsight("Scouting report temporarily unavailable. Verified stats on screen remain accurate.");
     } finally {
       setAiLoading(false);
     }
   };
+
+  // Auto-fetch scouting summary in the background on player open (session-only; cleared on app exit)
+  useEffect(() => {
+    if (!target || loading || error) return;
+    if (target.sport === "cricket" && !cricketData) return;
+    const ac = new AbortController();
+    fetchAiScout(ac.signal);
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, cricketData, selectedMonth, loading, error]);
 
   return (
     <AnimatePresence>
@@ -221,12 +263,12 @@ export function PlayerDossierModal({ target, onClose }: PlayerDossierModalProps)
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={fetchAiScout}
+                  onClick={() => fetchAiScout()}
                   disabled={aiLoading}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/45 bg-violet-500/18 px-3.5 py-1.5 text-xs font-bold text-violet-100 transition hover:bg-violet-500/28 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/45 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/25 disabled:opacity-50"
                 >
-                  {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Gemini Scouting Report
+                  {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
+                  Scouting Report
                 </button>
                 <button
                   onClick={onClose}
@@ -265,11 +307,11 @@ export function PlayerDossierModal({ target, onClose }: PlayerDossierModalProps)
                   </div>
                 ) : (
                   <>
-                    {/* Gemini AI Scouting Note */}
+                    {/* Performance Analyst Scouting Note (white-labeled, auto-wiped on exit) */}
                     {aiInsight && (
-                      <div className="rounded-2xl border border-violet-400/40 bg-violet-500/12 p-3.5 text-xs leading-relaxed text-slate-200">
-                        <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-violet-200">
-                          <Sparkles className="h-3.5 w-3.5" /> Gemini Monthly Analyst
+                      <div className="rounded-2xl border border-cyan-400/35 bg-cyan-500/10 p-3.5 text-xs leading-relaxed text-slate-200">
+                        <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
+                          <Activity className="h-3.5 w-3.5" /> Performance Analyst
                         </div>
                         <div className="whitespace-pre-wrap">{aiInsight}</div>
                       </div>

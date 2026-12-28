@@ -37,7 +37,7 @@ import { ArchiveExplorer } from "./ArchiveExplorer";
 import { CookieBanner } from "./CookieBanner";
 import { OnboardingModal } from "./OnboardingModal";
 import { ProfileSettingsModal, DEFAULT_APPEARANCE, type AppearanceSettings } from "./ProfileSettingsModal";
-import { AuthModal } from "./AuthModal";
+import { AuthModal, type LocalSessionAccount } from "./AuthModal";
 import { MyTeamModal, type SavedCricketPick, type SavedFootballPick } from "./MyTeamModal";
 import { PlayerDossierModal, type DossierTarget } from "./PlayerDossierModal";
 import { FOOTBALL_STARS } from "@/data/footballPlayers";
@@ -61,6 +61,9 @@ export function PulsePitchApp() {
   const [myTeamOpen, setMyTeamOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [localAccount, setLocalAccount] = useState<LocalSessionAccount | null>(null);
+  const [authReason, setAuthReason] = useState<string | null>(null);
+  const [pendingOpenMyTeam, setPendingOpenMyTeam] = useState(false);
   const [myCricketTeam, setMyCricketTeam] = useState<SavedCricketPick[]>([]);
   const [myFootballTeam, setMyFootballTeam] = useState<SavedFootballPick[]>([]);
   const [dossierTarget, setDossierTarget] = useState<DossierTarget | null>(null);
@@ -113,6 +116,8 @@ export function PulsePitchApp() {
       if (rawCT) setMyCricketTeam(JSON.parse(rawCT) as SavedCricketPick[]);
       const rawFT = window.localStorage.getItem("pp_my_football_xi");
       if (rawFT) setMyFootballTeam(JSON.parse(rawFT) as SavedFootballPick[]);
+      const rawSession = window.localStorage.getItem("pp_local_session");
+      if (rawSession) setLocalAccount(JSON.parse(rawSession) as LocalSessionAccount);
     } catch {}
 
     let hasProfile = false;
@@ -186,11 +191,66 @@ export function PulsePitchApp() {
     } catch {}
   }, []);
 
+  // Wipe ALL AI session requests, reports, and personal API key when exiting/closing the web/app
+  useEffect(() => {
+    const clearAiSession = () => {
+      try {
+        window.sessionStorage.removeItem("pp_session_ai_reports");
+        window.sessionStorage.removeItem("pp_user_ai_key");
+      } catch {}
+    };
+    window.addEventListener("beforeunload", clearAiSession);
+    window.addEventListener("pagehide", clearAiSession);
+    return () => {
+      window.removeEventListener("beforeunload", clearAiSession);
+      window.removeEventListener("pagehide", clearAiSession);
+      clearAiSession();
+    };
+  }, []);
+
+  const isSignedIn = Boolean(cloudUser || localAccount);
+
+  const handleOpenMyTeamGuarded = useCallback(() => {
+    if (!isSignedIn) {
+      setPendingOpenMyTeam(true);
+      setAuthReason("Sign in is required to build & save your Dream XI team.");
+      setAuthOpen(true);
+      return;
+    }
+    setMyTeamOpen(true);
+  }, [isSignedIn]);
+
+  const handleLocalSignIn = useCallback((acct: LocalSessionAccount) => {
+    setLocalAccount(acct);
+    try {
+      window.localStorage.setItem("pp_local_session", JSON.stringify(acct));
+    } catch {}
+    setAuthReason(null);
+    if (pendingOpenMyTeam) {
+      setPendingOpenMyTeam(false);
+      setMyTeamOpen(true);
+    }
+  }, [pendingOpenMyTeam]);
+
+  const handleLocalSignOut = useCallback(() => {
+    setLocalAccount(null);
+    try {
+      window.localStorage.removeItem("pp_local_session");
+      window.sessionStorage.removeItem("pp_session_ai_reports");
+      window.sessionStorage.removeItem("pp_user_ai_key");
+    } catch {}
+  }, []);
+
   // Subscribe to Firebase Auth & hydrate cloud data across devices when signed in
   useEffect(() => {
     const unsub = subscribeAuth(async (u) => {
       setCloudUser(u);
       if (!u) return;
+      if (pendingOpenMyTeam) {
+        setPendingOpenMyTeam(false);
+        setAuthReason(null);
+        setMyTeamOpen(true);
+      }
       try {
         const cloud = await loadCloudUserData(u.uid);
         if (!cloud) return;
@@ -653,8 +713,8 @@ export function PulsePitchApp() {
         onBack={handleBack}
         canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen || profileOpen || myTeamOpen || authOpen || Boolean(dossierTarget)}
         onOpenProfile={() => setProfileOpen(true)}
-        onOpenMyTeam={() => setMyTeamOpen(true)}
-        profileLabel={userProfile?.displayName || cloudUser?.displayName || (userProfile?.favNationalCricket || detectedCountry.defaultNationalTeam)}
+        onOpenMyTeam={handleOpenMyTeamGuarded}
+        profileLabel={userProfile?.displayName || cloudUser?.displayName || localAccount?.displayName || (userProfile?.favNationalCricket || detectedCountry.defaultNationalTeam)}
       />
 
       {/* Live Toast Alert */}
@@ -868,8 +928,8 @@ export function PulsePitchApp() {
       <ProfileSettingsModal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
-        email={cloudUser?.email || userProfile?.email || ""}
-        nickname={userProfile?.displayName ?? ""}
+        email={cloudUser?.email || localAccount?.email || userProfile?.email || ""}
+        nickname={userProfile?.displayName ?? localAccount?.displayName ?? ""}
         onSaveIdentity={handleSaveIdentity}
         timeZone={timeZone}
         detectedTimeZone={detectedCountry.timeZone}
@@ -879,19 +939,29 @@ export function PulsePitchApp() {
         appearance={appearance}
         onAppearanceChange={setAppearance}
         onOpenTeamsModal={() => setOnboardingOpen(true)}
-        onOpenMyTeam={() => setMyTeamOpen(true)}
-        onOpenAuth={() => setAuthOpen(true)}
+        onOpenMyTeam={handleOpenMyTeamGuarded}
+        onOpenAuth={() => {
+          setAuthReason(null);
+          setAuthOpen(true);
+        }}
         myTeamCount={`Cricket ${myCricketTeam.length}/11 • Football ${myFootballTeam.length}/11`}
-        cloudUserEmail={cloudUser?.email}
+        cloudUserEmail={cloudUser?.email || localAccount?.email}
       />
 
-      {/* Cross-Device Account Login (Google / Apple / Microsoft / Email+Password via Firebase) */}
+      {/* Account Login (Google / Apple / Microsoft / Email+Password + mandatory gate for My Team) */}
       <AuthModal
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => {
+          setAuthOpen(false);
+          setPendingOpenMyTeam(false);
+          setAuthReason(null);
+        }}
         user={cloudUser}
+        localAccount={localAccount}
+        reason={authReason}
         onAuthChange={setCloudUser}
-        onSaveLocalEmail={(em) => handleSaveIdentity(em, userProfile?.displayName || em.split("@")[0])}
+        onLocalSignIn={handleLocalSignIn}
+        onLocalSignOut={handleLocalSignOut}
       />
 
       {/* My Team Dream XI Builder (Separate Cricket XI & Football XI) */}

@@ -1,37 +1,91 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Cloud, Loader2, LogOut, Mail, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, Cloud, KeyRound, Loader2, Lock, LogOut, Mail, ShieldCheck, X } from "lucide-react";
 import type { User } from "firebase/auth";
 import { isFirebaseConfigured, signInEmail, signInWithProvider, signOutAccount } from "@/lib/accountSync";
+
+export interface LocalSessionAccount {
+  email: string;
+  displayName: string;
+  provider: "email" | "google" | "apple" | "microsoft";
+}
 
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
   user: User | null;
+  localAccount: LocalSessionAccount | null;
+  reason?: string | null;
   onAuthChange?: (user: User | null) => void;
-  onSaveLocalEmail?: (email: string) => void;
+  onLocalSignIn?: (acct: LocalSessionAccount) => void;
+  onLocalSignOut?: () => void;
 }
 
-export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail }: AuthModalProps) {
+const ACCOUNTS_KEY = "pp_local_accounts_v1";
+const SESSION_AI_KEY = "pp_user_ai_key";
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const buf = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export function AuthModal({
+  open,
+  onClose,
+  user,
+  localAccount,
+  reason,
+  onAuthChange,
+  onLocalSignIn,
+  onLocalSignOut,
+}: AuthModalProps) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const configured = isFirebaseConfigured();
+  const activeEmail = user?.email || localAccount?.email || null;
+  const activeName = user?.displayName || localAccount?.displayName || activeEmail?.split("@")[0] || null;
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      setApiKeyDraft(window.sessionStorage.getItem(SESSION_AI_KEY) || "");
+    } catch {}
+  }, [open]);
+
+  const saveSessionKey = (raw: string) => {
+    setApiKeyDraft(raw);
+    try {
+      if (raw.trim()) window.sessionStorage.setItem(SESSION_AI_KEY, raw.trim());
+      else window.sessionStorage.removeItem(SESSION_AI_KEY);
+    } catch {}
+  };
 
   const handleProvider = async (kind: "google" | "apple" | "microsoft") => {
     setError(null);
     setSuccess(null);
+    if (!configured) {
+      setError(`Sign in with Email + Password below for now (cloud ${kind === "google" ? "Google" : kind === "apple" ? "Apple ID" : "Microsoft"} OAuth activates once Firebase project keys are added).`);
+      return;
+    }
     setBusy(kind);
     try {
       const signedUser = await signInWithProvider(kind);
       onAuthChange?.(signedUser);
-      setSuccess(`Signed in as ${signedUser.email || signedUser.displayName}! Cloud sync active.`);
+      setSuccess(`Signed in as ${signedUser.email || signedUser.displayName}.`);
+      setTimeout(onClose, 350);
     } catch (err) {
       setError(err instanceof Error ? err.message : `Could not complete ${kind} sign-in.`);
     } finally {
@@ -43,28 +97,54 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setError("Enter a valid email address.");
       return;
     }
-
-    if (!configured) {
-      // Honest local profile save when Firebase isn't wired yet
-      onSaveLocalEmail?.(trimmed);
-      setSuccess(`Saved ${trimmed} locally on this device. Add Firebase keys in Vercel for cross-device cloud sync.`);
-      return;
-    }
-
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
     }
+
     setBusy("email");
     try {
-      const signedUser = await signInEmail(trimmed, password, mode === "signup");
-      onAuthChange?.(signedUser);
-      setSuccess(`Signed in as ${signedUser.email}! Your data now syncs across all devices.`);
+      if (configured) {
+        const signedUser = await signInEmail(trimmed, password, mode === "signup");
+        onAuthChange?.(signedUser);
+        setSuccess(`Signed in as ${signedUser.email}. Cloud sync active.`);
+        setTimeout(onClose, 350);
+        return;
+      }
+
+      // Real salted SHA-256 local account fallback so login & mandatory My Team gating work immediately
+      const rawMap = window.localStorage.getItem(ACCOUNTS_KEY);
+      const map: Record<string, { salt: string; hash: string; displayName: string }> = rawMap ? JSON.parse(rawMap) : {};
+
+      if (mode === "signup") {
+        const salt = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const hash = await hashPassword(password, salt);
+        map[trimmed] = { salt, hash, displayName: trimmed.split("@")[0] };
+        window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(map));
+        onLocalSignIn?.({ email: trimmed, displayName: trimmed.split("@")[0], provider: "email" });
+        setSuccess("Account created & signed in!");
+        setTimeout(onClose, 300);
+      } else {
+        const entry = map[trimmed];
+        if (!entry) {
+          // Seamless first-time login creates account only if user switches to Create Account
+          setError("No account found for this email yet. Switch to Create Account to register.");
+          return;
+        }
+        const check = await hashPassword(password, entry.salt);
+        if (check !== entry.hash) {
+          setError("Incorrect password for this account.");
+          return;
+        }
+        onLocalSignIn?.({ email: trimmed, displayName: entry.displayName, provider: "email" });
+        setSuccess("Signed in!");
+        setTimeout(onClose, 300);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
@@ -74,10 +154,16 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
 
   const handleSignOut = async () => {
     setBusy("signout");
-    await signOutAccount();
+    if (user) await signOutAccount();
+    try {
+      window.sessionStorage.removeItem(SESSION_AI_KEY);
+      window.sessionStorage.removeItem("pp_session_ai_reports");
+    } catch {}
+    setApiKeyDraft("");
     onAuthChange?.(null);
+    onLocalSignOut?.();
     setBusy(null);
-    setSuccess("Signed out.");
+    setSuccess("Signed out and session cache cleared.");
   };
 
   return (
@@ -91,19 +177,19 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
         >
           <motion.div
             role="dialog"
-            aria-label="Account sign-in and cross-device sync"
+            aria-label="Account sign-in"
             initial={{ opacity: 0, scale: 0.94, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
-            className="liquid-glass-modal w-full max-w-md rounded-3xl border border-emerald-400/35 p-5 sm:p-6"
+            className="liquid-glass-modal max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl border border-emerald-400/35 p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <Cloud className="h-5 w-5 text-emerald-400" />
                 <div>
-                  <h2 className="font-display text-base font-bold text-white">Cross-Device Account</h2>
+                  <h2 className="font-display text-base font-bold text-white">Account Sign-In</h2>
                   <p className="font-mono text-[10px] text-slate-400">
-                    Sync My Team, favorites, appearance &amp; settings everywhere
+                    {configured ? "Cloud sync across all your devices" : "Sign in to unlock My Team & saved data"}
                   </p>
                 </div>
               </div>
@@ -116,51 +202,70 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
               </button>
             </div>
 
-            {user ? (
+            {reason && !activeEmail && (
+              <div className="mt-3 flex items-center gap-2 rounded-2xl border border-cyan-400/35 bg-cyan-500/12 px-3 py-2 text-xs text-cyan-100">
+                <Lock className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                <span>{reason}</span>
+              </div>
+            )}
+
+            {activeEmail ? (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-3.5">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-white">{user.displayName || user.email}</div>
-                    <div className="truncate font-mono text-[11px] text-emerald-200">{user.email} • Cloud Sync Active</div>
+                    <div className="truncate text-sm font-bold text-white">{activeName}</div>
+                    <div className="truncate font-mono text-[11px] text-emerald-200">
+                      {activeEmail} • {user ? "Cloud Sync Active" : "Signed In"}
+                    </div>
                   </div>
                 </div>
+
+                {/* Session-Only Personal API Key (Auto-cleared on app exit!) */}
+                <div className="rounded-2xl border border-white/12 bg-slate-950/60 p-3.5">
+                  <label className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                    <KeyRound className="h-3.5 w-3.5 text-cyan-400" />
+                    Optional: Personal API Key (Session Only)
+                  </label>
+                  <input
+                    type="password"
+                    value={apiKeyDraft}
+                    onChange={(e) => saveSessionKey(e.target.value)}
+                    placeholder="Paste personal API key for live scouting notes"
+                    className="w-full rounded-xl border border-white/12 bg-slate-900/90 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/60"
+                  />
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">
+                    Browsers block websites from reading your personal web login cookies directly. Any key entered here stays in <strong>session memory only</strong> and is automatically deleted the moment you close/exit the app.
+                  </p>
+                </div>
+
                 <button
                   onClick={handleSignOut}
                   disabled={busy !== null}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-red-400/35 bg-red-500/12 px-4 py-2 text-xs font-bold text-red-200 hover:bg-red-500/20"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
+                  Sign Out &amp; Clear Session
                 </button>
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                {!configured && (
-                  <div className="flex items-start gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3 text-[11px] text-amber-100">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                    <div>
-                      <strong>Cloud OAuth setup needed:</strong> Add your free Firebase project keys (<code className="text-[10px]">NEXT_PUBLIC_FIREBASE_API_KEY</code>, <code className="text-[10px]">AUTH_DOMAIN</code>, <code className="text-[10px]">PROJECT_ID</code>, <code className="text-[10px]">APP_ID</code>) in Vercel to turn on live Google / Apple / Microsoft / Email cloud sync across all devices.
-                    </div>
-                  </div>
-                )}
-
                 {/* Federated OAuth Providers: Google, Apple ID, Microsoft */}
                 <div className="grid gap-2">
                   <button
                     type="button"
-                    disabled={!configured || busy !== null}
+                    disabled={busy !== null}
                     onClick={() => handleProvider("google")}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-45"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
                   >
-                    {busy === "google" ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-sm">G</span>}
+                    {busy === "google" ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-bold text-emerald-300">G</span>}
                     Continue with Google (Gmail)
                   </button>
                   <button
                     type="button"
-                    disabled={!configured || busy !== null}
+                    disabled={busy !== null}
                     onClick={() => handleProvider("apple")}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-45"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
                   >
                     {busy === "apple" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -173,11 +278,11 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
                   </button>
                   <button
                     type="button"
-                    disabled={!configured || busy !== null}
+                    disabled={busy !== null}
                     onClick={() => handleProvider("microsoft")}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-45"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
                   >
-                    {busy === "microsoft" ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-sm">⊞</span>}
+                    {busy === "microsoft" ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-sky-300">⊞</span>}
                     Continue with Microsoft
                   </button>
                 </div>
@@ -193,14 +298,20 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
                   <div className="flex gap-1.5 rounded-full border border-white/10 bg-slate-950/60 p-0.5 text-[11px]">
                     <button
                       type="button"
-                      onClick={() => setMode("signin")}
+                      onClick={() => {
+                        setMode("signin");
+                        setError(null);
+                      }}
                       className={`flex-1 rounded-full py-1 font-semibold transition ${mode === "signin" ? "bg-emerald-500/25 text-emerald-100" : "text-slate-400"}`}
                     >
                       Sign In
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMode("signup")}
+                      onClick={() => {
+                        setMode("signup");
+                        setError(null);
+                      }}
                       className={`flex-1 rounded-full py-1 font-semibold transition ${mode === "signup" ? "bg-cyan-500/25 text-cyan-100" : "text-slate-400"}`}
                     >
                       Create Account
@@ -225,7 +336,7 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
                     className="w-full rounded-xl border border-white/12 bg-slate-950/75 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400/60"
                   />
 
-                  {error && <p className="text-[11px] text-red-300">{error}</p>}
+                  {error && <p className="text-[11px] leading-snug text-amber-300">{error}</p>}
                   {success && <p className="text-[11px] text-emerald-300">{success}</p>}
 
                   <button
@@ -235,9 +346,15 @@ export function AuthModal({ open, onClose, user, onAuthChange, onSaveLocalEmail 
                   >
                     {busy === "email" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    {configured ? (mode === "signin" ? "Sign In & Sync" : "Create Account & Sync") : "Save Email Locally"}
+                    {mode === "signin" ? "Sign In" : "Create Account"}
                   </button>
                 </form>
+
+                {!configured && (
+                  <p className="text-center text-[10px] text-slate-500">
+                    Email + Password works instantly. OAuth popups enable when your Firebase project is linked.
+                  </p>
+                )}
               </div>
             )}
           </motion.div>
