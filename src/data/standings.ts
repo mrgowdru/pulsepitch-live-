@@ -1,0 +1,78 @@
+import { LeagueStandings } from "@/types/sports";
+
+export const CURATED_STANDINGS: Record<string, LeagueStandings> = {
+  ipl: {
+    leagueId: "ipl",
+    leagueName: "Indian Premier League",
+    sport: "cricket",
+    season: "2026",
+    columns: { metricTitle: "NRR", hasDraw: false },
+    source: "curated",
+    rows: [
+      { rank: 1, code: "KKR", name: "Kolkata Knight Riders", played: 10, won: 8, drawn: 0, lost: 2, metricLabel: "NRR", metricValue: "+1.24", points: 16, form: ["W", "W", "L", "W", "W"] },
+      { rank: 2, code: "CSK", name: "Chennai Super Kings", played: 10, won: 7, drawn: 0, lost: 3, metricLabel: "NRR", metricValue: "+0.86", points: 14, form: ["L", "W", "W", "W", "L"] },
+      { rank: 3, code: "MI", name: "Mumbai Indians", played: 10, won: 6, drawn: 0, lost: 4, metricLabel: "NRR", metricValue: "+0.51", points: 12, form: ["W", "W", "L", "W", "W"] },
+      { rank: 4, code: "RCB", name: "Royal Challengers", played: 10, won: 6, drawn: 0, lost: 4, metricLabel: "NRR", metricValue: "+0.39", points: 12, form: ["W", "L", "W", "W", "W"] },
+      { rank: 5, code: "RR", name: "Rajasthan Royals", played: 10, won: 5, drawn: 0, lost: 5, metricLabel: "NRR", metricValue: "+0.11", points: 10, form: ["L", "L", "W", "W", "L"] },
+      { rank: 6, code: "SRH", name: "Sunrisers Hyderabad", played: 10, won: 5, drawn: 0, lost: 5, metricLabel: "NRR", metricValue: "-0.08", points: 10, form: ["W", "L", "L", "W", "W"] },
+    ],
+  },
+  icc: {
+    leagueId: "icc",
+    leagueName: "ICC T20I Team Rankings",
+    sport: "cricket",
+    season: "2026",
+    columns: { metricTitle: "RTG", hasDraw: false },
+    source: "curated",
+    rows: [
+      { rank: 1, code: "IND", name: "India", played: 42, won: 33, drawn: 0, lost: 9, metricLabel: "RTG", metricValue: "272", points: 11424, form: ["W", "W", "L", "W", "W"] },
+      { rank: 2, code: "AUS", name: "Australia", played: 38, won: 26, drawn: 0, lost: 12, metricLabel: "RTG", metricValue: "260", points: 9880, form: ["W", "L", "W", "W", "L"] },
+      { rank: 3, code: "ENG", name: "England", played: 36, won: 23, drawn: 0, lost: 13, metricLabel: "RTG", metricValue: "254", points: 9144, form: ["L", "W", "W", "L", "W"] },
+      { rank: 4, code: "SA", name: "South Africa", played: 35, won: 22, drawn: 0, lost: 13, metricLabel: "RTG", metricValue: "251", points: 8785, form: ["W", "W", "L", "W", "W"] },
+      { rank: 5, code: "NZ", name: "New Zealand", played: 34, won: 20, drawn: 0, lost: 14, metricLabel: "RTG", metricValue: "244", points: 8296, form: ["L", "W", "W", "L", "L"] },
+    ],
+  },
+  epl: {
+    leagueId: "epl",
+    leagueName: "Premier League",
+    sport: "football",
+    season: "2026/27",
+    columns: { metricTitle: "GD", hasDraw: true },
+    source: "curated",
+    rows: [
+      { rank: 1, code: "MCI", name: "Manchester City", played: 18, won: 14, drawn: 4, lost: 0, metricLabel: "GD", metricValue: "+29", points: 46, form: ["W", "W", "D", "W", "W"] },
+      { rank: 2, code: "ARS", name: "Arsenal", played: 18, won: 13, drawn: 4, lost: 1, metricLabel: "GD", metricValue: "+26", points: 43, form: ["W", "D", "W", "W", "L"] },
+      { rank: 3, code: "LIV", name: "Liverpool", played: 18, won: 12, drawn: 3, lost: 3, metricLabel: "GD", metricValue: "+21", points: 39, form: ["W", "W", "W", "L", "D"] },
+      { rank: 4, code: "CHE", name: "Chelsea", played: 18, won: 10, drawn: 4, lost: 4, metricLabel: "GD", metricValue: "+14", points: 34, form: ["D", "W", "W", "L", "W"] },
+      { rank: 5, code: "AVL", name: "Aston Villa", played: 18, won: 9, drawn: 5, lost: 4, metricLabel: "GD", metricValue: "+8", points: 32, form: ["L", "D", "W", "W", "D"] },
+    ],
+  },
+  laliga: {
+    leagueId: "laliga",
+    leagueName: "La Liga",
+    sport: "football",
+    season: "2026/27",
+    columns: { metricTitle: "GD", hasDraw: true },
+    source: "curated",
+    rows: [
+      { rank: 1, code: "RMA", name: "Real Madrid", played: 18, won: 13, drawn: 3, lost: 2, metricLabel: "GD", metricValue: "+25", points: 42, form: ["W", "W", "W", "D", "W"] },
+      { rank: 2, code: "BAR", name: "FC Barcelona", played: 18, won: 12, drawn: 3, lost: 3, metricLabel: "GD", metricValue: "+28", points: 39, form: ["W", "W", "L", "W", "L"] },
+      { rank: 3, code: "ATM", name: "Atlético Madrid", played: 18, won: 11, drawn: 5, lost: 2, metricLabel: "GD", metricValue: "+17", points: 38, form: ["W", "D", "W", "W", "W"] },
+      { rank: 4, code: "ATH", name: "Athletic Club", played: 18, won: 9, drawn: 6, lost: 3, metricLabel: "GD", metricValue: "+11", points: 33, form: ["D", "W", "W", "D", "L"] },
+    ],
+  },
+  isl: {
+    leagueId: "isl",
+    leagueName: "Indian Super League",
+    sport: "football",
+    season: "2026/27",
+    columns: { metricTitle: "GD", hasDraw: true },
+    source: "curated",
+    rows: [
+      { rank: 1, code: "MBG", name: "Mohun Bagan SG", played: 11, won: 8, drawn: 2, lost: 1, metricLabel: "GD", metricValue: "+14", points: 26, form: ["W", "W", "D", "W", "W"] },
+      { rank: 2, code: "BFC", name: "Bengaluru FC", played: 11, won: 7, drawn: 3, lost: 1, metricLabel: "GD", metricValue: "+11", points: 24, form: ["W", "D", "W", "L", "W"] },
+      { rank: 3, code: "FCG", name: "FC Goa", played: 11, won: 6, drawn: 3, lost: 2, metricLabel: "GD", metricValue: "+7", points: 21, form: ["W", "W", "D", "L", "W"] },
+      { rank: 4, code: "MCFC", name: "Mumbai City FC", played: 11, won: 5, drawn: 4, lost: 2, metricLabel: "GD", metricValue: "+4", points: 19, form: ["D", "W", "W", "D", "L"] },
+    ],
+  },
+};

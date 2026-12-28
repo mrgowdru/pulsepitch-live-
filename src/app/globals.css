@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-body), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-headline), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --bg-obsidian: #050914;
+  --glass-surface: rgba(15, 23, 42, 0.56);
+  --glass-surface-strong: rgba(11, 18, 34, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.24);
+  --accent-emerald: #10b981;
+  --accent-cyan: #06b6d4;
+  --accent-violet: #8b5cf6;
+  --accent-crimson: #ef4444;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: #050914;
+}
+
+body {
+  background: #050914;
+  color: #f8fafc;
+  min-height: 100vh;
+}
+
+/* ===== LIQUID GLASS MORPHISM ===== */
+.liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 34, 58, 0.62) 0%,
+    rgba(11, 17, 32, 0.52) 55%,
+    rgba(15, 25, 45, 0.60) 100%
+  );
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 22px 48px -18px rgba(0, 0, 0, 0.72);
+}
+
+.liquid-glass-subtle {
+  background: linear-gradient(
+    160deg,
+    rgba(22, 32, 54, 0.44) 0%,
+    rgba(9, 14, 26, 0.46) 100%
+  );
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+.liquid-glass-nav {
+  background: rgba(5, 9, 20, 0.88);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.82);
+}
+
+.liquid-glass-modal {
+  background: linear-gradient(
+    155deg,
+    rgba(16, 24, 44, 0.90) 0%,
+    rgba(7, 12, 24, 0.94) 100%
+  );
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 28px 72px -12px rgba(0, 0, 0, 0.92);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Prismatic glowing border for Floating Capsule Bubble & AI Chat Button */
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spinAngle {
+  from {
+    --angle: 0deg;
+  }
+  to {
+    --angle: 360deg;
+  }
+}
+
+@layer components {
+  .prismatic-ring {
+    position: relative;
+    border-radius: 9999px;
+  }
+
+  .prismatic-ring::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 9999px;
+    padding: 2px;
+    background: conic-gradient(
+      from var(--angle),
+      #10b981,
+      #06b6d4,
+      #8b5cf6,
+      #38bdf8,
+      #10b981
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: spinAngle 3.6s linear infinite;
+    pointer-events: none;
+  }
+
+  .prismatic-ring-live::before {
+    background: conic-gradient(
+      from var(--angle),
+      #10b981,
+      #06b6d4,
+      #ef4444,
+      #8b5cf6,
+      #10b981
+    );
+    animation-duration: 2.4s;
+  }
+}
+
+.bubble-glow {
+  box-shadow:
+    0 0 22px rgba(16, 185, 129, 0.42),
+    0 0 42px rgba(6, 182, 212, 0.25),
+    0 16px 36px -8px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.ai-btn-glow {
+  box-shadow:
+    0 0 26px rgba(6, 182, 212, 0.35),
+    0 0 48px rgba(139, 92, 246, 0.25),
+    0 16px 34px -8px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* Custom sleek scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(5, 9, 20, 0.5);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prismatic-ring::before {
+    animation: none;
+  }
+}
+
+/* Subtle pulsing ambient orb drift */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0) scale(1.06);
+  }
+}
+.orb-drift-a {
+  animation: floatSlow 16s ease-in-out infinite;
+}
+.orb-drift-b {
+  animation: floatSlow 21s ease-in-out infinite reverse;
+}

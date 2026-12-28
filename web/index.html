@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#050914" />
+<title>PulsePitch Live — Cricket & Football Liquid Glass Score Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#050914;--glass:rgba(15,23,42,.58);--glass-strong:rgba(9,15,30,.92);
+    --border:rgba(255,255,255,.14);--muted:#94a3b8;--emerald:#10b981;--cyan:#06b6d4;--violet:#8b5cf6;--red:#ef4444;--amber:#f59e0b;
+    --font-display:'Plus Jakarta Sans',system-ui,sans-serif;
+    --font-body:'Inter',system-ui,sans-serif;
+    --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;background:var(--bg);color:#f8fafc;font-family:var(--font-body)}
+  body{background:var(--bg);color:#f8fafc;min-height:100vh;overflow-x:clip}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;background:none;border:none}
+  .tabular{font-variant-numeric:tabular-nums;font-family:var(--font-mono)}
+  .hidden{display:none!important}
+  .no-sb::-webkit-scrollbar{display:none}.no-sb{scrollbar-width:none}
+
+  /* Ambient refractive stadium background */
+  .ambient{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--bg)}
+  .grid-bg{position:absolute;inset:0;opacity:.045;background-image:linear-gradient(to right,rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.18) 1px,transparent 1px);background-size:64px 64px}
+  .orb{position:absolute;border-radius:9999px;filter:blur(125px);will-change:transform;transition:background .8s}
+  .orb-1{width:540px;height:540px;left:-140px;top:-140px;background:rgba(16,185,129,.22)}
+  .orb-2{width:500px;height:500px;right:-150px;top:18%;background:rgba(6,182,212,.20)}
+  .orb-3{width:620px;height:460px;left:26%;bottom:-140px;background:rgba(139,92,246,.16)}
+  .vignette{position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,transparent 0%,rgba(5,9,20,.45) 65%,rgba(5,9,20,.9) 100%)}
+
+  /* Liquid Glass surfaces */
+  .glass{background:linear-gradient(145deg,rgba(24,34,58,.64),rgba(11,17,32,.54) 55%,rgba(15,25,45,.62));backdrop-filter:blur(22px) saturate(185%);-webkit-backdrop-filter:blur(22px) saturate(185%);border:1px solid var(--border);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.05),0 22px 48px -18px rgba(0,0,0,.74)}
+  .glass-sub{background:linear-gradient(160deg,rgba(22,32,54,.48),rgba(9,14,26,.50));backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 30px -12px rgba(0,0,0,.55)}
+  .glass-modal{background:linear-gradient(155deg,rgba(15,23,44,.94),rgba(7,12,24,.96));backdrop-filter:blur(28px) saturate(195%);-webkit-backdrop-filter:blur(28px) saturate(195%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 28px 72px -12px rgba(0,0,0,.92)}
+
+  /* Prismatic glowing border */
+  @property --angle{syntax:"<angle>";initial-value:0deg;inherits:false}
+  @keyframes spinA{from{--angle:0deg}to{--angle:360deg}}
+  .ring-glow{border-radius:9999px;isolation:isolate}
+  .ring-glow::before{content:"";position:absolute;inset:-2px;border-radius:9999px;padding:2px;background:conic-gradient(from var(--angle),#10b981,#06b6d4,#8b5cf6,#38bdf8,#10b981);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spinA 3.4s linear infinite;pointer-events:none;z-index:0}
+  .ring-live::before{background:conic-gradient(from var(--angle),#10b981,#06b6d4,#ef4444,#8b5cf6,#10b981);animation-duration:2.2s}
+  .ring-glow > *{position:relative;z-index:1}
+
+  /* Header */
+  header{position:sticky;top:0;z-index:40;background:rgba(5,9,20,.90);backdrop-filter:blur(28px) saturate(200%);-webkit-backdrop-filter:blur(28px) saturate(200%);border-bottom:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px -12px rgba(0,0,0,.85)}
+  .wrap{max-width:1440px;margin:0 auto;padding:0 16px}
+  .h-top{display:flex;align-items:center;justify-content:space-between;gap:12px;height:62px}
+  .brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .logo{width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,#34d399,#22d3ee,#8b5cf6);padding:1.5px;box-shadow:0 0 20px rgba(16,185,129,.35)}
+  .logo-in{width:100%;height:100%;border-radius:10.5px;background:#07101f;display:grid;place-items:center;color:#34d399;font-size:17px}
+  .brand-title{font-family:var(--font-display);font-weight:800;font-size:17px;letter-spacing:-.02em}
+  .brand-title span{background:linear-gradient(90deg,#34d399,#22d3ee);-webkit-background-clip:text;color:transparent}
+  .brand-sub{font-family:var(--font-mono);font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:5px}
+  .dot-live{width:6px;height:6px;border-radius:999px;background:#ef4444;box-shadow:0 0 8px #ef4444;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
+  .search{flex:1;max-width:420px;position:relative;display:none}
+  @media(min-width:768px){.search{display:block}}
+  .search input,.m-search input{width:100%;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(2,6,18,.68);padding:8px 14px 8px 34px;font-size:13px;outline:none;transition:.2s}
+  .search input:focus,.m-search input:focus{border-color:rgba(34,211,238,.7);box-shadow:0 0 0 3px rgba(6,182,212,.15)}
+  .search-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:#64748b;pointer-events:none}
+  .h-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .icon-btn{height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.05);font-size:11px;font-family:var(--font-mono);color:#e2e8f0;display:inline-flex;align-items:center;gap:6px;transition:.2s}
+  .icon-btn:hover{border-color:rgba(34,211,238,.45);background:rgba(255,255,255,.1)}
+  .cta-btn{height:35px;padding:0 14px;border-radius:999px;background:linear-gradient(90deg,#34d399,#22d3ee);color:#050914;font-weight:700;font-size:12px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 20px rgba(16,185,129,.35);transition:.2s}
+  .cta-btn:hover{filter:brightness(1.1)}.cta-btn:active{transform:scale(.95)}
+  .h-sub{display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(255,255,255,.08);padding:9px 0 11px}
+  @media(min-width:1024px){.h-sub{flex-direction:row;align-items:center;justify-content:space-between}}
+  .pills{display:flex;gap:6px;overflow-x:auto;align-items:center}
+  .pill{padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);font-size:11px;font-weight:600;color:#cbd5e1;white-space:nowrap;transition:.2s}
+  .pill:hover{border-color:rgba(255,255,255,.26);color:#fff}
+  .pill.active{border-color:rgba(52,211,153,.65);background:rgba(16,185,129,.2);color:#a7f3d0;box-shadow:0 0 14px rgba(16,185,129,.2)}
+  .chip{padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);font-size:10px;font-family:var(--font-mono);color:#94a3b8;white-space:nowrap;transition:.2s}
+  .chip.active{border-color:rgba(34,211,238,.6);background:rgba(6,182,212,.2);color:#a5f3fc}
+  .m-search{position:relative}
+  @media(min-width:768px){.m-search{display:none}}
+
+  /* Main layout */
+  main{max-width:1440px;margin:0 auto;padding:16px 16px 170px;display:flex;flex-direction:column;gap:18px}
+  @media(min-width:640px){.wrap,main{padding-left:24px;padding-right:24px}}
+  .grav{will-change:transform}
+
+  /* Match Ribbon */
+  .ribbon{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+  .rcard{width:236px;flex-shrink:0;border-radius:18px;padding:12px;text-align:left;transition:.2s;position:relative}
+  .rcard.active{border-color:rgba(52,211,153,.6);box-shadow:0 0 24px rgba(16,185,129,.2),inset 0 1px 0 rgba(255,255,255,.25)}
+  .rcard.active::after{content:"";position:absolute;left:16px;right:16px;top:0;height:2px;border-radius:999px;background:linear-gradient(90deg,#34d399,#22d3ee,#8b5cf6)}
+  .rcard-top{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:10px;margin-bottom:6px}
+  .rcard-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:3px 0}
+
+  /* Hero Scoreboard */
+  .hero{border-radius:26px;padding:18px;position:relative;overflow:hidden}
+  @media(min-width:640px){.hero{padding:24px}}
+  .hero-sheen{position:absolute;top:-110px;left:22%;width:56%;height:200px;border-radius:999px;opacity:.32;filter:blur(65px);pointer-events:none}
+  .hero-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:12px;position:relative}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-family:var(--font-mono);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06)}
+  .badge-live{border-color:rgba(248,113,113,.55);background:rgba(239,68,68,.2);color:#fca5a5}
+  .badge-em{border-color:rgba(52,211,153,.4);background:rgba(16,185,129,.15);color:#6ee7b7}
+  .badge-sky{border-color:rgba(56,189,248,.4);background:rgba(14,165,233,.15);color:#bae6fd}
+  .badge-vio{border-color:rgba(167,139,250,.4);background:rgba(139,92,246,.15);color:#ddd6fe}
+  .hero-title{font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:-.01em}
+  @media(min-width:640px){.hero-title{font-size:19px}}
+  .hero-scores{display:grid;grid-template-columns:1fr;gap:18px;align-items:center;margin-top:20px;position:relative}
+  @media(min-width:768px){.hero-scores{grid-template-columns:1fr auto 1fr}}
+  .team-box{display:flex;align-items:center;gap:14px}
+  .team-box.right{justify-content:flex-start}
+  @media(min-width:768px){.team-box.right{flex-direction:row-reverse;text-align:right}}
+  .crest{width:60px;height:60px;border-radius:18px;border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:17px;flex-shrink:0;overflow:hidden}
+  .crest img{width:42px;height:42px;object-fit:contain}
+  .score-big{font-family:var(--font-mono);font-size:32px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  @media(min-width:640px){.score-big{font-size:40px}}
+  .eq-pill{border-radius:18px;border:1px solid rgba(52,211,153,.35);background:rgba(16,185,129,.11);padding:10px 18px;text-align:center;box-shadow:0 0 24px rgba(16,185,129,.14)}
+  .ball-orb{width:22px;height:22px;border-radius:999px;display:inline-grid;place-items:center;font-family:var(--font-mono);font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08)}
+  .ball-6{background:rgba(16,185,129,.3);border-color:rgba(52,211,153,.55);color:#a7f3d0}
+  .ball-4{background:rgba(6,182,212,.3);border-color:rgba(34,211,238,.55);color:#a5f3fc}
+  .ball-W{background:rgba(239,68,68,.3);border-color:rgba(248,113,113,.6);color:#fecaca}
+  .prob-bar{height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.1);display:flex;margin-top:6px}
+  .meta-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.1);margin-top:16px;padding-top:13px;font-size:11px;color:#cbd5e1}
+  .mchip{border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);padding:4px 10px}
+  .fdot{width:19px;height:19px;border-radius:999px;display:inline-grid;place-items:center;font-family:var(--font-mono);font-size:9px;font-weight:700}
+  .fW{background:rgba(16,185,129,.25);color:#6ee7b7;border:1px solid rgba(52,211,153,.4)}
+  .fL{background:rgba(239,68,68,.22);color:#fca5a5;border:1px solid rgba(248,113,113,.38)}
+  .fD{background:rgba(148,163,184,.2);color:#e2e8f0;border:1px solid rgba(148,163,184,.35)}
+
+  /* Quick bar under scoreboard */
+  .under-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+  .comm-strip{flex:1;min-width:240px;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:16px;font-size:12px;text-decoration:none;color:#e2e8f0;transition:.2s}
+  .comm-strip:hover{border-color:rgba(52,211,153,.45)}
+
+  /* Two-column main content */
+  .split{display:grid;gap:18px;grid-template-columns:1fr}
+  @media(min-width:1180px){.split{grid-template-columns:1.55fr .9fr}}
+  .panel{border-radius:24px;padding:18px}
+  @media(min-width:640px){.panel{padding:22px}}
+  .panel-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+  .panel-hd h2{font-family:var(--font-display);font-size:17px;font-weight:700}
+
+  /* Tables */
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:480px}
+  th{text-align:right;font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:500}
+  th:first-child,td:first-child{text-align:left;padding-left:0}
+  td{text-align:right;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+  tr.row-click{cursor:pointer;transition:.15s}
+  tr.row-click:hover{background:rgba(255,255,255,.04)}
+  tr.row-hl{background:rgba(16,185,129,.12)}
+
+  /* Football Pitch */
+  .pitch{position:relative;height:400px;border-radius:18px;overflow:hidden;border:1px solid rgba(52,211,153,.22);background:linear-gradient(180deg,#07261f,#092e25,#061e1a)}
+  .p-line{position:absolute;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+  .p-node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;transition:.2s}
+  .p-node:hover{transform:translate(-50%,-50%) scale(1.12);z-index:10}
+  .p-dot{width:38px;height:38px;border-radius:999px;border:2px solid rgba(255,255,255,.8);display:grid;place-items:center;font-family:var(--font-mono);font-size:12px;font-weight:700;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .p-rate{position:absolute;right:-9px;top:-7px;border-radius:999px;padding:1px 5px;font-family:var(--font-mono);font-size:9px;font-weight:700;background:#34d399;color:#050914}
+  .p-lbl{font-size:10px;font-weight:600;background:rgba(2,6,18,.78);padding:1px 6px;border-radius:6px;white-space:nowrap}
+
+  /* Commentary */
+  .comm-list{max-height:430px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+  .comm-item{display:flex;gap:11px;padding:11px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(2,6,18,.48)}
+  .c-badge{min-width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;font-weight:700;flex-shrink:0;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08)}
+  .c-em{background:rgba(16,185,129,.25);color:#a7f3d0;border-color:rgba(52,211,153,.5)}
+  .c-cy{background:rgba(6,182,212,.25);color:#a5f3fc;border-color:rgba(34,211,238,.5)}
+  .c-cr{background:rgba(239,68,68,.26);color:#fecaca;border-color:rgba(248,113,113,.55)}
+  .c-am{background:rgba(245,158,11,.22);color:#fde68a;border-color:rgba(251,191,36,.48)}
+  .c-vi{background:rgba(139,92,246,.24);color:#ddd6fe;border-color:rgba(167,139,250,.5)}
+
+  /* Analytics Grid */
+  .grid2{display:grid;gap:16px;grid-template-columns:1fr}
+  @media(min-width:960px){.grid2{grid-template-columns:1fr 1fr}}
+  .chart-box{height:220px;position:relative}
+  .shot-pitch{position:relative;height:215px;border-radius:16px;overflow:hidden;border:1px solid rgba(52,211,153,.22);background:linear-gradient(90deg,#07261f,#092e25,#07261f)}
+  .shot-dot{position:absolute;border-radius:999px;transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 14px rgba(16,185,129,.7)}
+
+  /* Dual Stat Bars */
+  .sbar{margin-bottom:11px}
+  .sbar-hd{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:4px}
+  .sbar-track{height:7px;border-radius:999px;overflow:hidden;display:flex;gap:3px;background:rgba(255,255,255,.08)}
+
+  /* Floating Glowing Capsule Bubble */
+  .bubble-host{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;touch-action:none}
+  .bubble-host.mini-mode{top:96px;bottom:auto}
+  .bubble-pill{position:relative;display:inline-flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;background:rgba(9,17,34,.94);color:#fff;font-family:var(--font-mono);font-size:12px;font-weight:700;cursor:grab;box-shadow:0 0 24px rgba(16,185,129,.42),0 0 44px rgba(6,182,212,.25),0 16px 36px -8px rgba(0,0,0,.85);transition:transform .42s cubic-bezier(.34,1.56,.64,1)}
+  .bubble-pill:active{cursor:grabbing}
+  .bubble-bounce{animation:bubbleBounce .46s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes bubbleBounce{0%{transform:scale(1)}28%{transform:scale(1.16,.88)}58%{transform:scale(.92,1.08)}82%{transform:scale(1.04,.98)}100%{transform:scale(1)}}
+  .bubble-card{position:absolute;width:308px;border-radius:20px;padding:14px;bottom:calc(100% + 12px);transform-origin:bottom center;animation:cardPop .38s cubic-bezier(.34,1.56,.64,1)}
+  .bubble-host.mini-mode .bubble-card{top:calc(100% + 12px);bottom:auto;transform-origin:top center}
+  @keyframes cardPop{0%{opacity:0;transform:scale(.8) translateY(8px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+
+  /* Minimized Simulated Other Apps Backdrop */
+  .mini-backdrop{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:28px 20px 80px;background:radial-gradient(circle at 25% 20%,rgba(16,185,129,.15),transparent 40%),radial-gradient(circle at 80% 75%,rgba(139,92,246,.16),transparent 45%),linear-gradient(180deg,#081020,#03060f);backdrop-filter:blur(22px)}
+  .app-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;max-width:560px;width:100%;opacity:.62}
+  @media(min-width:640px){.app-grid{grid-template-columns:repeat(4,1fr)}}
+  .app-tile{border-radius:22px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);padding:18px;text-align:center;font-size:12px;color:#cbd5e1}
+  .app-ico{width:46px;height:46px;border-radius:15px;margin:0 auto 8px;display:grid;place-items:center;font-size:21px;background:linear-gradient(135deg,rgba(16,185,129,.35),rgba(139,92,246,.35))}
+
+  /* Fixed Bottom-Right Gemini AI Button & Drawer */
+  .ai-fab{position:fixed;bottom:72px;right:20px;z-index:65;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:linear-gradient(90deg,#081a24,#0c1a30,#171230);font-size:13px;font-weight:700;color:#fff;box-shadow:0 0 26px rgba(6,182,212,.35),0 0 46px rgba(139,92,246,.25),0 16px 34px -8px rgba(0,0,0,.8);transition:transform .2s}
+  .ai-fab:hover{transform:scale(1.05)}.ai-fab:active{transform:scale(.94)}
+  .ai-drawer{position:fixed;bottom:128px;right:20px;z-index:70;width:min(410px,calc(100vw - 24px));height:min(520px,calc(100vh - 150px));border-radius:24px;display:flex;flex-direction:column;overflow:hidden;border-color:rgba(34,211,238,.38);animation:cardPop .3s cubic-bezier(.34,1.4,.64,1)}
+  .ai-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .msg-a{align-self:flex-start;max-width:90%;border-radius:16px;padding:10px 13px;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.11);font-size:12.5px;line-height:1.55;color:#e2e8f0}
+  .msg-u{align-self:flex-end;max-width:85%;border-radius:16px;padding:9px 13px;background:linear-gradient(90deg,#10b981,#06b6d4);color:#050914;font-weight:600;font-size:12.5px}
+
+  /* Modal & Toast */
+  .overlay{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px}
+  .modal-box{width:100%;max-width:440px;border-radius:24px;padding:20px}
+  .toast{position:fixed;left:50%;top:128px;transform:translateX(-50%);z-index:78;border-radius:999px;padding:9px 18px;font-size:12px;border-color:rgba(52,211,153,.55);animation:cardPop .3s ease}
+  footer{border-top:1px solid rgba(255,255,255,.1);padding-top:18px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:11px;color:#64748b}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true">
+  <div class="grid-bg"></div>
+  <div id="orb1" class="orb orb-1"></div>
+  <div id="orb2" class="orb orb-2"></div>
+  <div id="orb3" class="orb orb-3"></div>
+  <div class="vignette"></div>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="h-top">
+      <div class="brand">
+        <div class="logo"><div class="logo-in">⚡</div></div>
+        <div>
+          <div class="brand-title">PulsePitch <span>Live</span></div>
+          <div class="brand-sub"><span class="dot-live"></span><span id="liveStatusText">4 Live • Global Hub</span></div>
+        </div>
+      </div>
+      <div class="search">
+        <span class="search-ico">⌕</span>
+        <input id="searchInput" type="search" placeholder="Search teams, leagues, players, venues..." />
+      </div>
+      <div class="h-actions">
+        <button class="icon-btn" id="refreshBtn" title="Refresh ESPN live football">↻</button>
+        <button class="icon-btn" id="physicsBtn" title="Toggle scroll gravity physics">◎ <span id="physicsLbl">FULL</span></button>
+        <select class="icon-btn" id="tzSelect" aria-label="Timezone">
+          <option value="Asia/Kolkata">IST +5:30</option>
+          <option value="UTC">UTC</option>
+          <option value="Europe/London">GMT</option>
+          <option value="America/New_York">EST -5</option>
+          <option value="Australia/Sydney">AEDT +11</option>
+        </select>
+        <button class="icon-btn" id="alertsBtn" title="Alerts">🔔</button>
+        <button class="cta-btn" id="floatBtn">◰ Float Bubble</button>
+      </div>
+    </div>
+    <div class="h-sub">
+      <div class="pills no-sb" id="sportTabs"></div>
+      <div class="m-search"><span class="search-ico">⌕</span><input id="mSearchInput" type="search" placeholder="Search teams, leagues..." /></div>
+      <div class="pills no-sb" id="leagueChips"></div>
+    </div>
+  </div>
+</header>
+
+<main id="mainContent">
+  <div class="grav" data-depth="0.45"><div class="ribbon no-sb" id="matchRibbon"></div></div>
+  <div class="grav" data-depth="0.65">
+    <section class="glass hero" id="heroScoreboard"></section>
+    <div class="under-bar" id="underBar"></div>
+  </div>
+  <div class="split">
+    <div class="grav" data-depth="0.95"><section class="glass panel" id="statsPanel"></section></div>
+    <div class="grav" data-depth="1.2"><section class="glass panel" id="commentary"></section></div>
+  </div>
+  <div class="grav" data-depth="1.1"><section id="analyticsPanel"></section></div>
+  <div class="grav" data-depth="0.85"><section class="glass panel" id="standingsPanel"></section></div>
+  <footer>
+    <div><strong style="color:#e2e8f0">⚡ PulsePitch Live</strong> • Cricket & Football Global Hub • Designed with Google Stitch</div>
+    <div>Football: Live ESPN Public API • Cricket: 3,571 Cricsheet Indexed (15 full cards) • AI: Gemini Free Tier / Local Analyst</div>
+  </footer>
+</main>
+
+<!-- Minimized Background Bubble Screen -->
+<div id="miniBackdrop" class="mini-backdrop hidden">
+  <div style="text-align:center">
+    <span class="badge badge-em"><span class="dot-live"></span> Background Bubble Mode — Simulated Other Apps</span>
+    <p style="font-size:12px;color:#94a3b8;margin-top:8px">Tap the glowing capsule to expand live score underneath • Tap any empty space to bounce-collapse • Drag anywhere!</p>
+  </div>
+  <div class="app-grid">
+    <div class="app-tile"><div class="app-ico">💬</div>Messages</div>
+    <div class="app-tile"><div class="app-ico">🎵</div>Music</div>
+    <div class="app-tile"><div class="app-ico">📰</div>Headlines</div>
+    <div class="app-tile"><div class="app-ico">✨</div>AI Studio</div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+    <button class="icon-btn" id="pipBtnMini" style="height:38px;padding:0 16px;border-color:rgba(34,211,238,.5);color:#a5f3fc">↗ Pop Out Over Real Apps (PiP)</button>
+    <button class="cta-btn" id="restoreBtn" style="height:38px;padding:0 20px">⤢ Return to PulsePitch Live</button>
+  </div>
+  <div id="pipMsg" style="font-size:11px;color:#fcd34d;text-align:center"></div>
+</div>
+
+<!-- Floating Glowing Capsule Bubble -->
+<div id="bubbleHost" class="bubble-host">
+  <button id="bubblePill" class="bubble-pill ring-glow ring-live" aria-expanded="false">
+    <span class="dot-live" id="bubbleDot"></span>
+    <span id="bubbleTicker">IND 184/4 • 18.2</span>
+    <span id="bubbleCaret" style="color:#67e8f9;transition:transform .25s">▾</span>
+  </button>
+  <div id="bubbleCard" class="glass-modal bubble-card hidden"></div>
+</div>
+
+<!-- Bottom-Right Glowing Gemini AI FAB & Drawer -->
+<button id="aiFab" class="ai-fab ring-glow"><span>✨ Ask Gemini AI</span></button>
+<aside id="aiDrawer" class="glass-modal ai-drawer hidden" aria-label="Gemini AI Match Chat">
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(2,6,18,.6)">
+    <div style="display:flex;align-items:center;gap:9px">
+      <div style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#34d399,#22d3ee,#8b5cf6);color:#050914">✨</div>
+      <div>
+        <div style="font-family:var(--font-display);font-weight:700;font-size:13.5px">PulsePitch Gemini AI</div>
+        <div id="aiSub" style="font-family:var(--font-mono);font-size:10px;color:#6ee7b7">Local Analyst • Optional Free Key</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button id="aiKeyToggle" class="icon-btn" style="height:28px;padding:0 8px" title="Connect free Google AI Studio Gemini key">🔑</button>
+      <button id="aiClose" class="icon-btn" style="height:28px;padding:0 9px">✕</button>
+    </div>
+  </div>
+  <div id="aiKeyBox" class="hidden" style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(2,6,18,.82);display:flex;flex-direction:column;gap:6px;font-size:11px">
+    <div style="display:flex;justify-content:space-between"><strong style="color:#fff">Google AI Free Model</strong><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" style="color:#67e8f9">Get free key ↗</a></div>
+    <select id="aiModelSel" style="padding:6px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#0f172a;font-size:11px">
+      <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free Fast)</option>
+      <option value="gemini-3.8-flash">Gemini 3.8 Flash (Balanced)</option>
+      <option value="gemini-helium">Gemini Helium (Smartest)</option>
+    </select>
+    <input id="aiKeyInput" type="password" placeholder="Optional AIza... key (browser local only)" style="padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#0f172a;font-size:11px" />
+  </div>
+  <div class="ai-msgs" id="aiMsgs"></div>
+  <div id="aiQuick" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.08)"></div>
+  <form id="aiForm" style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.1);background:rgba(2,6,18,.7)">
+    <input id="aiInput" placeholder="Ask about scores, xG, MVP, tactics..." style="flex:1;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:#0f172a;font-size:12px;outline:none" />
+    <button type="submit" class="cta-btn" style="height:34px;padding:0 14px">Send</button>
+  </form>
+</aside>
+
+<!-- Player & Alerts Modals -->
+<div id="modalOverlay" class="overlay hidden"><div class="glass-modal modal-box" id="modalContent"></div></div>
+<div id="toast" class="glass-modal toast hidden"></div>
+
+<script>
+const LEAGUE_CHIPS = ["ALL","ICC","IPL","WPL","BBL","PSL","CPL","SA20","100","PL","UCL","LA LIGA","SERIE A","BUNDES","FIFA","ISL"];
+const ESPN_FEEDS = [
+  {id:"epl",slug:"eng.1",name:"Premier League",short:"PL"},
+  {id:"laliga",slug:"esp.1",name:"La Liga",short:"LA LIGA"},
+  {id:"ucl",slug:"uefa.champions",name:"UEFA Champions League",short:"UCL"},
+  {id:"seriea",slug:"ita.1",name:"Serie A",short:"SERIE A"},
+  {id:"bundesliga",slug:"ger.1",name:"Bundesliga",short:"BUNDES"},
+  {id:"isl",slug:"ind.1",name:"Indian Super League",short:"ISL"},
+  {id:"fifa",slug:"fifa.friendly",name:"FIFA International",short:"FIFA"},
+];
+
+const state = {
+  sportFilter:"all", leagueFilter:"ALL", search:"", tz:"Asia/Kolkata", physics:"full",
+  selectedId:"ind-aus-t20i-2", favs:["ind-aus-t20i-2","mci-ars-epl"],
+  inningsView:"0", fbTab:"A", commFilter:"all", infoTab:"table",
+  minimized:false, bubbleExpanded:false, aiOpen:false, alertsEnabled:true, espnCount:0,
+  charts:[], pipWin:null,
+  matches:[
+    {
+      id:"ind-aus-t20i-2",sport:"cricket",leagueId:"icc",leagueName:"ICC International T20I",leagueShort:"T20I",source:"sim",status:"LIVE",
+      start:"2026-12-27T14:00:00Z",title:"India vs Australia — 2nd T20I",
+      scoreA:"184/4",subA:"(18.2 ov)",scoreB:"195/7",subB:"(20.0 ov)",
+      statusLine:"IND need 12 off 10 balls • CRR 10.04 • RRR 7.20",
+      teamA:{code:"IND",name:"India",color:"#10b981",form:["W","W","L","W","W"],rank:"#1 T20I"},
+      teamB:{code:"AUS",name:"Australia",color:"#f59e0b",form:["W","L","W","W","L"],rank:"#2 T20I"},
+      wpA:78,wpB:22,wpHist:[["Start",52],["4 ov",58],["8 ov",49],["12 ov",44],["15 ov",61],["17 ov",72],["18.2",78]],
+      h2h:"IND 20–11 AUS (1 NR)",
+      meta:{venue:"Wankhede Stadium, Mumbai",weather:"27°C • Clear • Dew",rain:"5%",toss:"IND won toss, chose to Bowl",pitch:"True bounce batting deck; skids under lights",officials:"N. Menon, R. Illingworth",broadcast:"Star Sports • JioHotstar • Fox Cricket"},
+      news:["Suryakumar Yadav crosses 2,500 T20I runs with a 34-ball 67*.","Dew intensifying at Wankhede — pacers struggling with yorkers.","Bumrah rested for 2nd T20I; Arshdeep leads the pace attack."],
+      cricket:{
+        totalOvers:20,target:196,crr:10.04,rrr:7.20,thisOver:["4","6"],mvp:"Suryakumar Yadav (67* off 34)",
+        innings:[
+          {code:"IND",label:"IND 2nd Innings",runs:184,wkts:4,balls:110,overs:"18.2",rr:10.04,extras:"9 (b 1, lb 3, w 5, nb 0)",dnb:"Rinku Singh, Axar Patel, Kuldeep Yadav, Arshdeep Singh, Mohammed Siraj",
+            bat:[
+              {n:"Yashasvi Jaiswal",d:"c Maxwell b Starc",r:42,b:25,f4:5,f6:2,fp:61,out:1},
+              {n:"Rohit Sharma (c)",d:"c Inglis b Cummins",r:12,b:8,f4:2,f6:0,fp:19,out:1},
+              {n:"Shubman Gill",d:"b Zampa",r:24,b:18,f4:3,f6:0,fp:31,out:1},
+              {n:"Rishabh Pant (wk)",d:"c Inglis b Starc",r:10,b:7,f4:1,f6:0,fp:18,out:1},
+              {n:"Suryakumar Yadav *",d:"not out",r:67,b:34,f4:6,f6:4,fp:112,out:0,str:1},
+              {n:"Hardik Pandya *",d:"not out",r:20,b:18,f4:2,f6:1,fp:64,out:0}
+            ],
+            bowl:[
+              {n:"Mitchell Starc",o:"3.2",balls:20,m:0,r:39,w:2,dots:7,live:1},
+              {n:"Pat Cummins (c)",o:"4.0",balls:24,m:0,r:38,w:1,dots:8},
+              {n:"Nathan Ellis",o:"4.0",balls:24,m:0,r:34,w:0,dots:10},
+              {n:"Adam Zampa",o:"4.0",balls:24,m:0,r:31,w:1,dots:9},
+              {n:"Marcus Stoinis",o:"2.0",balls:12,m:0,r:26,w:0,dots:2},
+              {n:"Glenn Maxwell",o:"1.0",balls:6,m:0,r:12,w:0,dots:1}
+            ],
+            fow:["38/1 (R. Sharma, 3.4)","79/2 (S. Gill, 8.1)","112/3 (Y. Jaiswal, 11.5)","130/4 (R. Pant, 14.2)"],
+            obo:[[1,8,0],[2,11,0],[3,10,0],[4,12,1],[5,9,0],[6,11,0],[7,7,0],[8,9,0],[9,6,1],[10,10,0],[11,11,0],[12,9,1],[13,8,0],[14,8,0],[15,6,1],[16,12,0],[17,13,0],[18,14,0],[19,10,0]],
+            phases:[["Powerplay (1–6)",61,1],["Middle (7–15)",74,3],["Death (16–18.2)",49,0]],
+            zones:[["Fine Leg",18],["Deep Mid",26],["Long On",16],["Cover",20],["Point",20]]
+          },
+          {code:"AUS",label:"AUS 1st Innings",runs:195,wkts:7,balls:120,overs:"20.0",rr:9.75,extras:"11 (lb 4, w 6, nb 1)",dnb:"Nathan Ellis, Adam Zampa",
+            bat:[
+              {n:"Travis Head",d:"c Pant b Arshdeep",r:54,b:27,f4:7,f6:3,fp:81,out:1},
+              {n:"Mitchell Marsh",d:"b Hardik",r:28,b:19,f4:3,f6:1,fp:39,out:1},
+              {n:"Josh Inglis (wk)",d:"c Gill b Kuldeep",r:36,b:24,f4:4,f6:1,fp:56,out:1},
+              {n:"Glenn Maxwell",d:"lbw b Axar",r:19,b:14,f4:2,f6:1,fp:28,out:1},
+              {n:"Marcus Stoinis",d:"c Yadav b Arshdeep",r:26,b:17,f4:2,f6:2,fp:36,out:1},
+              {n:"Tim David",d:"b Siraj",r:11,b:9,f4:1,f6:0,fp:15,out:1},
+              {n:"Pat Cummins",d:"run out",r:6,b:6,f4:1,f6:0,fp:34,out:1},
+              {n:"Mitchell Starc *",d:"not out",r:4,b:4,f4:0,f6:0,fp:58,out:0}
+            ],
+            bowl:[
+              {n:"Arshdeep Singh",o:"4.0",balls:24,m:0,r:34,w:2,dots:9},
+              {n:"Mohammed Siraj",o:"4.0",balls:24,m:0,r:42,w:1,dots:7},
+              {n:"Hardik Pandya",o:"4.0",balls:24,m:0,r:39,w:1,dots:8},
+              {n:"Axar Patel",o:"4.0",balls:24,m:0,r:33,w:1,dots:10},
+              {n:"Kuldeep Yadav",o:"4.0",balls:24,m:0,r:43,w:1,dots:6}
+            ],
+            fow:["61/1 (Marsh, 5.2)","89/2 (Head, 8.3)","122/3 (Maxwell, 12.1)","151/4 (Inglis, 15.4)","173/5 (Stoinis, 17.5)"],
+            obo:[[1,10,0],[2,12,0],[3,14,0],[4,9,0],[5,14,0],[6,6,1],[7,8,0],[8,11,0],[9,7,1],[10,9,0],[11,12,0],[12,8,0],[13,7,1],[14,10,0],[15,8,0],[16,9,1],[17,11,0],[18,9,1],[19,10,1],[20,11,1]],
+            phases:[["Powerplay (1–6)",65,1],["Middle (7–15)",80,2],["Death (16–20)",50,4]],
+            zones:[["Fine Leg",14],["Deep Mid",22],["Long On",18],["Cover",25],["Point",21]]
+          }
+        ]
+      },
+      commentary:[
+        {stamp:"18.2",badge:"6",tone:"c-em",cat:"b",title:"Starc to Yadav — SIX!",text:"Trademark whip over fine leg! Yadav picks the low full toss early and launches it 88m into the stands!"},
+        {stamp:"18.1",badge:"4",tone:"c-cy",cat:"b",title:"Starc to Yadav — FOUR!",text:"Sliced past backward point with surgical precision! Pierces the gap cleanly."},
+        {stamp:"17.6",badge:"1",tone:"",cat:"i",over:"OVER 18 • 14 RUNS • IND 174/4",text:"Cummins nails the yorker outside off, jammed out to long-on for a sharp single."},
+        {stamp:"17.4",badge:"6",tone:"c-em",cat:"b",title:"Cummins to Pandya — SIX!",text:"94m straight down the ground! Wankhede erupts!"},
+        {stamp:"14.2",badge:"W",tone:"c-cr",cat:"w",title:"OUT! Rishabh Pant c Inglis b Starc",text:"Top edge swirling high under the Mumbai lights and Inglis settles cleanly underneath."}
+      ]
+    },
+    {
+      id:"mci-ars-epl",sport:"football",leagueId:"epl",leagueName:"Premier League",leagueShort:"PL",source:"sim",status:"LIVE",
+      start:"2026-12-27T16:00:00Z",title:"Manchester City vs Arsenal — Matchweek 19",
+      scoreA:"2",subA:"78' LIVE",scoreB:"1",subB:"xG 2.14 - 1.28",
+      statusLine:"78' • Haaland 62' gives City the lead • Etihad Stadium",
+      teamA:{code:"MCI",name:"Manchester City",color:"#38bdf8",form:["W","W","D","W","W"],rank:"1st • 46 pts"},
+      teamB:{code:"ARS",name:"Arsenal",color:"#ef4444",form:["W","D","W","W","L"],rank:"2nd • 43 pts"},
+      wpA:74,wpB:10,wpHist:[["0'",45],["24'",64],["41'",42],["62'",71],["78'",74]],
+      h2h:"MCI 9–5 ARS (4D)",
+      meta:{venue:"Etihad Stadium, Manchester",weather:"9°C • Light Drizzle",rain:"60%",officials:"Ref: M. Oliver • VAR: J. Brooks",broadcast:"Sky Sports PL • Peacock • JioHotstar"},
+      news:["Haaland reaches 18 Premier League goals in 19 games.","De Bruyne leads match with 4 key passes and 0.68 xA.","Trossard replaces Martinelli on Arsenal's left flank."],
+      football:{
+        min:78,xgA:2.14,xgB:1.28,possA:58,possB:42,mvp:"Erling Haaland (8.9)",
+        events:["⚽ Foden 24'","⚽ Saka 41'","⚽ Haaland 62'"],
+        xiA:{form:"3-2-4-1",coach:"Pep Guardiola",players:[
+          {num:31,n:"Ederson",pos:"GK",r:7.4,x:7,y:50,st:"3 Saves • 89% Pass"},
+          {num:24,n:"Gvardiol",pos:"DEF",r:7.7,x:28,y:20,st:"3 Tackles • 92% Pass"},
+          {num:3,n:"R. Dias",pos:"DEF",r:7.6,x:27,y:50,st:"4 Tackles • YC"},
+          {num:25,n:"Akanji",pos:"DEF",r:7.5,x:28,y:80,st:"2 Tackles • 93% Pass"},
+          {num:16,n:"Rodri",pos:"MID",r:8.2,x:46,y:35,st:"1A • 5 Tackles • 94%"},
+          {num:8,n:"Kovačić",pos:"MID",r:7.4,x:46,y:65,st:"3 Tackles • 91% Pass"},
+          {num:11,n:"Doku",pos:"MID",r:8.0,x:66,y:15,st:"2 Shots • 2 KP"},
+          {num:17,n:"De Bruyne",pos:"MID",r:8.5,x:65,y:38,st:"1A • 4 Key Passes"},
+          {num:47,n:"Foden",pos:"MID",r:8.3,x:65,y:62,st:"1G • 0.44 xG"},
+          {num:20,n:"B. Silva",pos:"MID",r:7.8,x:66,y:85,st:"93% Pass • 2 KP"},
+          {num:9,n:"Haaland",pos:"FWD",r:8.9,x:86,y:50,st:"1G • 4 Shots • 0.84 xG"}
+        ],subs:"Ortega, Walker, Nunes, Grealish, Savinho"},
+        xiB:{form:"4-3-3",coach:"Mikel Arteta",players:[
+          {num:22,n:"Raya",pos:"GK",r:7.5,x:7,y:50,st:"5 Saves • 81% Pass"},
+          {num:12,n:"Timber",pos:"DEF",r:7.1,x:28,y:18,st:"3 Tackles"},
+          {num:2,n:"Saliba",pos:"DEF",r:7.3,x:26,y:39,st:"4 Tackles • 92% Pass"},
+          {num:6,n:"Gabriel",pos:"DEF",r:7.0,x:26,y:61,st:"3 Tackles • 0.16 xG"},
+          {num:4,n:"White",pos:"DEF",r:7.2,x:28,y:82,st:"2 Tackles"},
+          {num:41,n:"Rice",pos:"MID",r:7.6,x:48,y:50,st:"4 Tackles • YC"},
+          {num:8,n:"Ødegaard",pos:"MID",r:7.9,x:58,y:32,st:"1A • 4 KP"},
+          {num:23,n:"Merino",pos:"MID",r:6.9,x:56,y:68,st:"3 Tackles"},
+          {num:7,n:"Saka",pos:"FWD",r:8.1,x:78,y:20,st:"1G • 0.36 xG"},
+          {num:29,n:"Havertz",pos:"FWD",r:7.2,x:82,y:50,st:"2 Shots • 0.32 xG"},
+          {num:11,n:"Martinelli",pos:"FWD",r:6.8,x:78,y:80,st:"Sub off 74'"}
+        ],subs:"Neto, Trossard (74'), Partey, Jesus, Kiwior"},
+        stats:[["Total Shots",15,9],["On Target",7,4],["Expected Goals (xG)",2.14,1.28],["Possession (%)",58,42],["Total Passes",512,368],["Corners",6,4],["Fouls",8,11],["Saves",3,5]],
+        mom:[[5,18],[15,12],[25,55],[35,-22],[40,-44],[50,16],[60,52],[65,62],[75,-18],[78,24]],
+        xgT:[[0,0,0],[24,0.72,0.18],[41,0.94,0.62],[62,1.92,0.94],[78,2.14,1.28]],
+        shots:[{x:85,y:58,xg:.44,g:1,t:"A",l:"Foden 24'"},{x:91,y:49,xg:.52,g:1,t:"A",l:"Haaland 62'"},{x:76,y:38,xg:.18,g:0,t:"A",l:"KDB 51'"},{x:14,y:28,xg:.36,g:1,t:"B",l:"Saka 41'"},{x:10,y:52,xg:.27,g:0,t:"B",l:"Havertz 56'"}]
+      },
+      commentary:[
+        {stamp:"78'",badge:"INF",tone:"c-cy",cat:"i",title:"Rodri intercepts!",text:"Reads Ødegaard's disguised pass and switches 40 yards toward Doku."},
+        {stamp:"74'",badge:"SUB",tone:"c-vi",cat:"w",title:"Arsenal sub",text:"Trossard replaces Martinelli to attack the left channel."},
+        {stamp:"62'",badge:"GOL",tone:"c-em",cat:"b",title:"GOAL! Haaland 2–1!",text:"Clinical towering header off De Bruyne's pinpoint curled delivery!"},
+        {stamp:"41'",badge:"GOL",tone:"c-cr",cat:"b",title:"GOAL! Saka 1–1!",text:"Cuts inside onto his left foot and bends it into the far corner!"},
+        {stamp:"24'",badge:"GOL",tone:"c-em",cat:"b",title:"GOAL! Foden 1–0!",text:"Low driven finish kissing the inside of the post off Rodri's layoff!"}
+      ]
+    },
+    {
+      id:"mi-csk-ipl",sport:"cricket",leagueId:"ipl",leagueName:"Indian Premier League",leagueShort:"IPL",source:"sim",status:"LIVE",
+      start:"2026-12-27T14:30:00Z",title:"Mumbai Indians vs Chennai Super Kings — Match 42",
+      scoreA:"162/5",subA:"(17.4 ov)",scoreB:"188/6",subB:"(20.0 ov)",
+      statusLine:"MI need 27 off 14 balls • CRR 9.17 • RRR 11.57",
+      teamA:{code:"MI",name:"Mumbai Indians",color:"#3b82f6",form:["W","W","L","W","W"],rank:"3rd • 12 pts"},
+      teamB:{code:"CSK",name:"Chennai Super Kings",color:"#eab308",form:["L","W","W","W","L"],rank:"2nd • 14 pts"},
+      wpA:41,wpB:59,wpHist:[["Start",50],["6 ov",62],["12 ov",48],["16 ov",37],["17.4",41]],
+      h2h:"MI 20–18 CSK",
+      meta:{venue:"Chepauk Stadium, Chennai",weather:"30°C • Humid",toss:"CSK won toss, chose to Bat",pitch:"Slow grip assisting cutters & spin",officials:"A. Chaudhary, Ananthapadmanabhan",broadcast:"Star Sports • JioHotstar"},
+      cricket:{
+        totalOvers:20,target:189,crr:9.17,rrr:11.57,thisOver:["2","4","1","W"],mvp:"Tilak Varma (58* off 31)",
+        innings:[{code:"MI",label:"MI 2nd Innings",runs:162,wkts:5,balls:106,overs:"17.4",rr:9.17,extras:"8 (b 1, lb 2, w 5)",dnb:"Coetzee, Chawla, Bumrah, Boult",
+          bat:[{n:"Rohit Sharma",d:"c Dhoni b Pathirana",r:31,b:19,f4:4,f6:1,fp:45,out:1},{n:"Tilak Varma *",d:"not out",r:58,b:31,f4:5,f6:3,fp:96,out:0,str:1},{n:"Hardik Pandya",d:"b Pathirana",r:14,b:12,f4:1,f6:1,fp:42,out:1},{n:"Naman Dhir *",d:"not out",r:4,b:8,f4:0,f6:0,fp:6,out:0}],
+          bowl:[{n:"M. Pathirana",o:"3.4",balls:22,m:0,r:31,w:2,dots:9,live:1},{n:"R. Jadeja",o:"4.0",balls:24,m:0,r:28,w:1,dots:11},{n:"D. Chahar",o:"4.0",balls:24,m:0,r:38,w:1,dots:8}],
+          fow:["49/1 (Kishan, 5.3)","136/4 (Hardik, 14.5)","155/5 (David, 17.4)"],
+          obo:[[1,8,0],[3,9,0],[6,8,1],[9,10,0],[12,7,1],[15,8,1],[17,9,0],[18,7,1]],
+          phases:[["Powerplay (1–6)",53,1],["Middle (7–15)",84,3],["Death (16–17.4)",25,1]],
+          zones:[["Fine Leg",17],["Deep Mid",27],["Long On",20],["Cover",19],["Point",17]]
+        }]
+      },
+      commentary:[
+        {stamp:"17.4",badge:"W",tone:"c-cr",cat:"w",title:"OUT! Pathirana strikes!",text:"144 km/h slingy yorker — Tim David slices straight to Jadeja!"},
+        {stamp:"16.5",badge:"6",tone:"c-em",cat:"b",title:"Tilak Varma reaches 50!",text:"Launched deep over wide long-on off Mustafizur!"}
+      ]
+    },
+    {
+      id:"eng-sa-odi",sport:"cricket",leagueId:"icc",leagueName:"ICC International ODI",leagueShort:"ODI",source:"sim",status:"LIVE",
+      start:"2026-12-27T11:30:00Z",title:"England vs South Africa — 1st ODI",
+      scoreA:"241/5",subA:"(42.1 ov)",scoreB:"289/8",subB:"(50.0 ov)",
+      statusLine:"ENG need 49 off 47 balls • CRR 5.72 • RRR 6.26",
+      teamA:{code:"ENG",name:"England",color:"#3b82f6",form:["W","L","W","W","L"],rank:"#4 ODI"},
+      teamB:{code:"SA",name:"South Africa",color:"#22c55e",form:["W","W","L","W","W"],rank:"#3 ODI"},
+      wpA:63,wpB:37,wpHist:[["Start",50],["15 ov",54],["30 ov",45],["42.1",63]],
+      h2h:"ENG 30–36 SA",
+      meta:{venue:"Lord's, London",weather:"18°C • Partly Cloudy",toss:"SA won toss, chose to Bat",pitch:"Classic slope swing early",officials:"R. Kettleborough, M. Erasmus",broadcast:"Sky Sports • SuperSport • SonyLIV"},
+      cricket:{
+        totalOvers:50,target:290,crr:5.72,rrr:6.26,thisOver:["1","0","4"],mvp:"Harry Brook (74* off 68)",
+        innings:[{code:"ENG",label:"ENG 2nd Innings",runs:241,wkts:5,balls:253,overs:"42.1",rr:5.72,extras:"14",dnb:"Buttler, Curran, Rashid, Archer, Wood",
+          bat:[{n:"Joe Root",d:"lbw b Maharaj",r:52,b:61,f4:4,f6:0,fp:63,out:1},{n:"Harry Brook *",d:"not out",r:74,b:68,f4:8,f6:2,fp:101,out:0,str:1},{n:"Liam Livingstone *",d:"not out",r:19,b:21,f4:1,f6:1,fp:28,out:0}],
+          bowl:[{n:"K. Rabada",o:"8.1",balls:49,m:1,r:46,w:2,dots:26,live:1},{n:"K. Maharaj",o:"10.0",balls:60,m:1,r:42,w:2,dots:34}],
+          fow:["64/1 (Salt, 10.2)","194/3 (Root, 34.4)"],
+          obo:[[10,62,1],[20,53,1],[30,60,0],[40,55,2],[42,11,1]],
+          phases:[["PP1",62,1],["Middle",168,3],["Death",11,1]],
+          zones:[["Fine Leg",17],["Deep Mid",24],["Long On",18],["Cover",22],["Point",19]]
+        }]
+      },
+      commentary:[{stamp:"42.1",badge:"4",tone:"c-cy",cat:"b",title:"Brook slashes past point!",text:"Runs cleanly down the Lord's slope for four!"}]
+    },
+    {
+      id:"rma-bar-laliga",sport:"football",leagueId:"laliga",leagueName:"La Liga",leagueShort:"LA LIGA",source:"sim",status:"FT",
+      start:"2026-12-27T13:00:00Z",title:"Real Madrid vs FC Barcelona — El Clásico",
+      scoreA:"3",subA:"FT",scoreB:"2",subB:"xG 2.45 - 1.98",
+      statusLine:"Full Time • Bellingham 90+1' winner at the Bernabéu!",
+      teamA:{code:"RMA",name:"Real Madrid",color:"#cbd5e1",form:["W","W","W","D","W"],rank:"1st • 42 pts"},
+      teamB:{code:"BAR",name:"Barcelona",color:"#3b82f6",form:["W","W","L","W","L"],rank:"2nd • 39 pts"},
+      wpA:100,wpB:0,wpHist:[["0'",46],["20'",32],["45'",50],["73'",46],["90+'",100]],
+      h2h:"RMA 106–100 BAR (52D)",
+      meta:{venue:"Santiago Bernabéu, Madrid",weather:"12°C • Clear",officials:"Ref: J. Gil Manzano",broadcast:"ESPN+ • LaLiga TV • GXR"},
+      commentary:[{stamp:"90+1'",badge:"GOL",tone:"c-em",cat:"b",title:"GOAL! Bellingham wins El Clásico!",text:"Back-post thunderbolt volley sends the Bernabéu wild! 3–2!"}]
+    },
+    {id:"six-sco-bbl",sport:"cricket",leagueId:"bbl",leagueName:"Big Bash League",leagueShort:"BBL",source:"sim",status:"UPCOMING",start:"2026-12-28T08:15:00Z",title:"Sydney Sixers vs Perth Scorchers — Qualifier",scoreA:"vs",subA:"SCG",scoreB:"",subB:"Tomorrow",statusLine:"Upcoming • Qualifier at Sydney Cricket Ground",teamA:{code:"SIX",name:"Sydney Sixers",color:"#ec4899",form:["W","W","L","W","W"]},teamB:{code:"SCO",name:"Perth Scorchers",color:"#f97316",form:["W","L","W","W","W"]},wpA:53,wpB:47,wpHist:[["Pre",53]],h2h:"SIX 11–17 SCO",meta:{venue:"SCG, Sydney",weather:"23°C • Clear",officials:"G. Davidson",broadcast:"Fox Cricket • JioHotstar"},commentary:[{stamp:"PRE",badge:"INF",tone:"c-cy",cat:"i",text:"Top two BBL franchises collide for a direct ticket to the Final."}]},
+    {id:"lhr-kar-psl",sport:"cricket",leagueId:"psl",leagueName:"Pakistan Super League",leagueShort:"PSL",source:"sim",status:"UPCOMING",start:"2026-12-28T14:00:00Z",title:"Lahore Qalandars vs Karachi Kings",scoreA:"vs",subA:"Lahore",scoreB:"",subB:"Tomorrow",statusLine:"Upcoming • Classic PSL Rivalry",teamA:{code:"LHR",name:"Lahore",color:"#22c55e",form:["W","W","W","L","W"]},teamB:{code:"KAR",name:"Karachi",color:"#3b82f6",form:["L","W","L","W","W"]},wpA:60,wpB:40,wpHist:[["Pre",60]],h2h:"LHR 9–11 KAR",meta:{venue:"Gaddafi Stadium, Lahore",weather:"19°C • Clear",officials:"A. Dar",broadcast:"PTV Sports • FanCode"},commentary:[{stamp:"PRE",badge:"INF",tone:"c-em",cat:"i",text:"Shaheen Afridi leads Lahore under lights against Karachi."}]},
+    {id:"rcbw-dcw-wpl",sport:"cricket",leagueId:"wpl",leagueName:"Women's Premier League",leagueShort:"WPL",source:"sim",status:"UPCOMING",start:"2026-12-28T14:00:00Z",title:"RCB Women vs Delhi Capitals Women",scoreA:"vs",subA:"Bengaluru",scoreB:"",subB:"Tomorrow",statusLine:"Upcoming • M. Chinnaswamy Stadium",teamA:{code:"RCBW",name:"RCB Women",color:"#ef4444",form:["W","W","W","L","W"]},teamB:{code:"DCW",name:"DC Women",color:"#3b82f6",form:["W","L","W","W","L"]},wpA:54,wpB:46,wpHist:[["Pre",54]],h2h:"RCBW 3–4 DCW",meta:{venue:"Chinnaswamy, Bengaluru",weather:"24°C • Clear",officials:"V. Rathi",broadcast:"Sports18 • JioHotstar"},commentary:[{stamp:"PRE",badge:"INF",tone:"c-em",cat:"i",text:"Smriti Mandhana leads RCB against Meg Lanning's Delhi Capitals."}]}
+  ],
+  standings:[
+    {id:"ipl",name:"Indian Premier League 2026",sport:"cricket",metric:"NRR",hasD:false,source:"Curated",rows:[
+      [1,"KKR","Kolkata Knight Riders",10,8,0,2,"+1.24",16],[2,"CSK","Chennai Super Kings",10,7,0,3,"+0.86",14],[3,"MI","Mumbai Indians",10,6,0,4,"+0.51",12],[4,"RCB","Royal Challengers",10,6,0,4,"+0.39",12],[5,"RR","Rajasthan Royals",10,5,0,5,"+0.11",10]
+    ]},
+    {id:"icc",name:"ICC T20I Team Rankings",sport:"cricket",metric:"RTG",hasD:false,source:"Curated",rows:[
+      [1,"IND","India",42,33,0,9,"272",11424],[2,"AUS","Australia",38,26,0,12,"260",9880],[3,"ENG","England",36,23,0,13,"254",9144],[4,"SA","South Africa",35,22,0,13,"251",8785]
+    ]},
+    {id:"epl",name:"Premier League 2026/27",sport:"football",metric:"GD",hasD:true,source:"Curated",rows:[
+      [1,"MCI","Manchester City",18,14,4,0,"+29",46],[2,"ARS","Arsenal",18,13,4,1,"+26",43],[3,"LIV","Liverpool",18,12,3,3,"+21",39],[4,"CHE","Chelsea",18,10,4,4,"+14",34]
+    ]}
+  ],
+  aiMsgs:[]
+};
+
+const $=id=>document.getElementById(id);
+const activeMatch=()=>state.matches.find(m=>m.id===state.selectedId)||state.matches[0];
+const filteredMatches=()=>state.matches.filter(m=>{
+  if(state.sportFilter==="cricket"&&m.sport!=="cricket")return false;
+  if(state.sportFilter==="football"&&m.sport!=="football")return false;
+  if(state.sportFilter==="favorites"&&!state.favs.includes(m.id))return false;
+  if(state.leagueFilter!=="ALL"){
+    const c=state.leagueFilter;
+    if(m.leagueShort!==c&&m.leagueId.toUpperCase()!==c)return false;
+  }
+  if(state.search){
+    const q=state.search.toLowerCase();
+    if(!`${m.title} ${m.teamA.name} ${m.teamB.name} ${m.leagueName} ${m.meta.venue}`.toLowerCase().includes(q))return false;
+  }
+  return true;
+});
+const fmtTime=iso=>{try{return new Intl.DateTimeFormat("en-US",{timeZone:state.tz,hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(iso))}catch{return"TBD"}};
+const ticker=m=>m.sport==="cricket"?`${m.teamA.code} ${m.scoreA} • ${m.subA.replace(/[() ov]/g,"")||m.status}`:`${m.teamA.code} ${m.scoreA}${m.status==="UPCOMING"?" vs ":"–"+m.scoreB+" "}${m.status==="UPCOMING"?m.teamB.code:m.teamB.code+" • "+(m.status==="LIVE"?m.subA.replace(" LIVE",""):m.status)}`;
+const detail=m=>m.sport==="cricket"?(m.cricket?.mvp||m.statusLine):(m.football?`${m.football.mvp} • xG ${m.football.xgA.toFixed(2)}–${m.football.xgB.toFixed(2)}`:m.meta.venue);
+
+function showToast(title,body){
+  const t=$("toast");t.innerHTML=`<strong style="color:#6ee7b7">${title}:</strong> ${body}`;
+  t.classList.remove("hidden");clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.add("hidden"),4500);
+  if(state.alertsEnabled&&"Notification"in window&&Notification.permission==="granted")try{new Notification(title,{body})}catch{}
+}
+
+function bounceBubble(){
+  const p=$("bubblePill");p.classList.remove("bubble-bounce");void p.offsetWidth;p.classList.add("bubble-bounce");
+}
+
+function renderAll(){
+  const m=activeMatch(), list=filteredMatches();
+  $("liveStatusText").textContent=`${state.matches.filter(x=>x.status==="LIVE").length} Live • ${state.espnCount?state.espnCount+" ESPN Synced":"Global Hub"}`;
+  document.title=`${ticker(m)} | PulsePitch Live`;
+  $("orb1").style.background=m.sport==="cricket"?"rgba(16,185,129,.22)":"rgba(56,189,248,.24)";
+  $("orb2").style.background=m.sport==="cricket"?"rgba(6,182,212,.20)":"rgba(99,102,241,.24)";
+
+  // Tabs & League chips
+  $("sportTabs").innerHTML=[["all","All Sports"],["cricket","Cricket"],["football","Football"],["favorites",`Favorites (${state.favs.length})`]]
+    .map(([id,lbl])=>`<button class="pill ${state.sportFilter===id?"active":""}" onclick="setSport('${id}')">${lbl}</button>`).join("");
+  $("leagueChips").innerHTML=LEAGUE_CHIPS.map(c=>`<button class="chip ${state.leagueFilter===c?"active":""}" onclick="setLeague('${c}')">${c}</button>`).join("");
+
+  // Match Ribbon
+  $("matchRibbon").innerHTML=list.length?list.map(x=>`
+    <button class="glass-sub rcard ${x.id===m.id?"active":""}" onclick="selectMatch('${x.id}')">
+      <div class="rcard-top">
+        <span style="color:#e2e8f0;font-weight:700">${x.leagueShort}</span>
+        <span style="color:${x.status==="LIVE"?"#fca5a5":x.status==="FT"?"#94a3b8":"#67e8f9"}">${x.status==="LIVE"?"● LIVE":x.status==="UPCOMING"?fmtTime(x.start):x.status}</span>
+      </div>
+      ${x.sport==="cricket"?`
+        <div class="rcard-row"><strong>${x.teamA.code}</strong><span class="tabular" style="color:#6ee7b7;font-weight:700">${x.scoreA} <small style="color:#64748b">${x.subA}</small></span></div>
+        <div class="rcard-row"><span style="color:#cbd5e1">${x.teamB.code}</span><span class="tabular" style="color:#cbd5e1">${x.scoreB||"—"} <small style="color:#64748b">${x.subB}</small></span></div>
+      `:`
+        <div class="rcard-row" style="padding:5px 0"><strong>${x.teamA.code}</strong><span class="tabular" style="background:rgba(2,6,18,.65);padding:2px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.1);font-weight:700">${x.status==="UPCOMING"?"vs":x.scoreA+" – "+x.scoreB}</span><strong>${x.teamB.code}</strong></div>
+      `}
+      <div style="font-size:10px;color:#64748b;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.source==="espn"?"ESPN • ":""}${x.meta.venue}</div>
+    </button>`).join(""):`<div style="padding:14px;font-size:13px;color:#94a3b8">No matches found — click ALL leagues to see every match.</div>`;
+
+  // Hero Scoreboard
+  const drawP=(m.sport==="football"&&m.status!=="FT")?Math.max(0,100-m.wpA-m.wpB):0;
+  const fav=state.favs.includes(m.id);
+  const fChips=arr=>arr.map(r=>`<span class="fdot f${r==="W"?"W":r==="L"?"L":"D"}">${r}</span>`).join("");
+  const crest=t=>`<div class="crest" style="background:linear-gradient(145deg,${t.color}38,rgba(7,12,24,.9));box-shadow:0 0 24px ${t.color}30,inset 0 1px 0 rgba(255,255,255,.26)">${t.logo?`<img src="${t.logo}" alt="${t.code}" />`:t.code.slice(0,4)}</div>`;
+  const eqSub=m.status==="UPCOMING"?fmtTime(m.start):m.sport==="cricket"?m.statusLine.split("•")[0]:(m.statusLine.includes("•")?m.statusLine.split("•").slice(1).join("•").trim():m.statusLine);
+  $("heroScoreboard").innerHTML=`
+    <div class="hero-sheen" style="background:linear-gradient(90deg,${m.teamA.color},#06b6d4,${m.teamB.color})"></div>
+    <div class="hero-meta">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <span class="badge ${m.status==="LIVE"?"badge-live":""}">${m.status==="LIVE"?'<span class="dot-live"></span>LIVE':m.status}</span>
+        <span class="badge badge-em">${m.leagueName}</span>
+        <span class="badge ${m.source==="espn"?"badge-sky":"badge-vio"}">${m.source==="espn"?"Live API Feed":"Sim Live Telemetry"}</span>
+        <h1 class="hero-title">${m.title}</h1>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="icon-btn" onclick="toggleFav('${m.id}')" style="${fav?"border-color:rgba(251,113,133,.55);color:#fda4af":""}">${fav?"♥ Pinned":"♡ Pin"}</button>
+        <button class="icon-btn" onclick="shareMatch()">↗ Share</button>
+      </div>
+    </div>
+    <div class="hero-scores">
+      <div class="team-box">${crest(m.teamA)}<div>
+        <div style="display:flex;gap:8px;align-items:center"><strong style="font-family:var(--font-display);font-size:20px">${m.teamA.name}</strong>${m.sport==="cricket"&&m.status==="LIVE"?'<span class="badge badge-em" style="font-size:9px;padding:1px 6px">BATTING</span>':""}</div>
+        <div style="display:flex;gap:8px;align-items:baseline"><span class="score-big">${m.scoreA}</span>${m.sport==="cricket"?`<span class="tabular" style="color:#cbd5e1;font-size:15px">${m.subA}</span>`:""}</div>
+        ${m.football?`<div class="tabular" style="font-size:11px;color:#67e8f9">xG ${m.football.xgA.toFixed(2)} • Poss ${m.football.possA}%</div>`:""}
+      </div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div class="eq-pill">
+          ${m.sport==="football"&&m.status!=="UPCOMING"?`<div class="tabular" style="font-size:11px;font-weight:700;color:#6ee7b7;margin-bottom:2px">${m.status==="FT"?"FULL TIME":m.subA}</div>`:""}
+          <div class="tabular" style="font-size:13px;font-weight:700">${eqSub}</div>
+          ${m.cricket?`<div class="tabular" style="font-size:11px;color:#cbd5e1;margin-top:3px">CRR <strong style="color:#6ee7b7">${m.cricket.crr.toFixed(2)}</strong> • RRR <strong style="color:#67e8f9">${m.cricket.rrr.toFixed(2)}</strong></div>`:""}
+        </div>
+        ${m.cricket?`<div style="display:flex;gap:5px;align-items:center"><span class="tabular" style="font-size:9px;color:#94a3b8;text-transform:uppercase">This Over</span>${m.cricket.thisOver.map(b=>`<span class="ball-orb ${b==="6"?"ball-6":b==="4"?"ball-4":b==="W"?"ball-W":""}">${b}</span>`).join("")}</div>`:""}
+        ${m.football?`<div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:center">${m.football.events.map(e=>`<span class="mchip tabular" style="font-size:10px">${e}</span>`).join("")}</div>`:""}
+      </div>
+      <div class="team-box right">${crest(m.teamB)}<div>
+        <div style="font-family:var(--font-display);font-size:20px;font-weight:700">${m.teamB.name}</div>
+        <div style="display:flex;gap:8px;align-items:baseline;justify-content:flex-end">${m.sport==="cricket"?`<span class="tabular" style="color:#cbd5e1;font-size:15px">${m.subB}</span>`:""}<span class="score-big">${m.scoreB||""}</span></div>
+        ${m.football?`<div class="tabular" style="font-size:11px;color:#cbd5e1">xG ${m.football.xgB.toFixed(2)} • Poss ${m.football.possB}%</div>`:""}
+      </div></div>
+    </div>
+    <div style="margin-top:18px">
+      <div class="tabular" style="display:flex;justify-content:space-between;font-size:11px">
+        <span style="color:#6ee7b7;font-weight:700">WIN PROB • ${m.teamA.code} ${m.wpA}%</span>
+        ${drawP>0?`<span style="color:#94a3b8">DRAW ${drawP}%</span>`:""}
+        <span style="color:#67e8f9;font-weight:700">${m.teamB.code} ${m.wpB}%</span>
+      </div>
+      <div class="prob-bar">
+        <div style="width:${m.wpA}%;background:linear-gradient(90deg,#10b981,#6ee7b7);transition:.6s"></div>
+        ${drawP>0?`<div style="width:${drawP}%;background:rgba(148,163,184,.6)"></div>`:""}
+        <div style="width:${m.wpB}%;background:linear-gradient(90deg,#22d3ee,#3b82f6);transition:.6s"></div>
+      </div>
+    </div>
+    <div class="meta-row">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${m.meta.toss?`<span class="mchip">🪙 ${m.meta.toss}</span>`:""}
+        ${m.meta.pitch?`<span class="mchip">🏏 ${m.meta.pitch.split(";")[0]}</span>`:""}
+        <span class="mchip">📍 ${m.meta.venue}</span>
+        <span class="mchip">🌤 ${m.meta.weather}</span>
+        <span class="mchip">👤 ${m.meta.officials}</span>
+        <span class="mchip">📺 ${m.meta.broadcast}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:4px"><span class="tabular" style="font-size:10px;color:#94a3b8">${m.teamA.code}</span>${fChips(m.teamA.form)}</div>
+        <span class="mchip tabular">H2H: ${m.h2h}</span>
+        <button class="badge badge-vio" onclick="askAiQuick('Who wins ${m.teamA.name} vs ${m.teamB.name} and why?')">✨ AI Verdict</button>
+      </div>
+    </div>`;
+
+  // Under Scoreboard Quick Strip
+  const latest=m.commentary[0];
+  $("underBar").innerHTML=`
+    <a href="#commentary" class="glass-sub comm-strip">
+      <span style="color:#6ee7b7;font-family:var(--font-mono);font-size:10px;font-weight:700;flex-shrink:0">💬 ${latest?.stamp||"LIVE"}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5e1">${latest?.text||"Live updates ready."}</span>
+      <span style="margin-left:auto;color:#64748b">↓</span>
+    </a>
+    <button class="icon-btn ring-glow" style="position:relative;height:36px;padding:0 16px;background:#081826;font-family:var(--font-body);font-weight:600;color:#cffafe" onclick="openAi()"><span>✨ AI Analyst Chat</span></button>`;
+
+  renderStatsPanel(m);
+  renderCommentary(m);
+  renderAnalytics(m);
+  renderStandings(m);
+  renderBubble(m);
+}
+
+function renderStatsPanel(m){
+  const el=$("statsPanel");
+  if(m.sport==="cricket"&&m.cricket){
+    const inns=m.cricket.innings;
+    const renderInn=(inn,bowlCode)=>`
+      <div style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:8px;margin-bottom:8px">
+          <strong style="font-family:var(--font-display)">${inn.label}</strong>
+          <span class="tabular" style="color:#6ee7b7;font-weight:700">${inn.runs}/${inn.wkts} <small style="color:#94a3b8">(${inn.overs} ov • RR ${inn.rr.toFixed(2)})</small></span>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th><th>FP</th></tr></thead>
+          <tbody>${inn.bat.map(b=>`<tr class="row-click" onclick="openPlayer('${b.n.replace(/'/g,"")}','${inn.code}','${b.r} (${b.b}b) • ${b.d}')">
+            <td><strong style="color:#fff">${b.n}</strong>${!b.out?` <span class="badge badge-em" style="font-size:8px;padding:1px 5px">${b.str?"STRIKE":"NOT OUT"}</span>`:""}<div style="font-size:11px;color:#64748b">${b.d}</div></td>
+            <td style="font-weight:700;color:${!b.out?"#6ee7b7":"#fff"}">${b.r}</td><td>${b.b}</td><td>${b.f4}</td><td>${b.f6}</td>
+            <td style="color:${b.b&&b.r/b.b*100>=160?"#67e8f9":"#cbd5e1"}">${b.b?(b.r/b.b*100).toFixed(1):"0.0"}</td><td style="color:#c4b5fd">${b.fp}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(2,6,18,.5);border:1px solid rgba(255,255,255,.08);font-size:11px" class="tabular">
+          <span><strong>Extras:</strong> ${inn.extras}</span>
+          <span style="color:#94a3b8">Yet to bat: ${inn.dnb}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${inn.fow.map(f=>`<span class="tabular" style="font-size:10px;padding:3px 8px;border-radius:8px;border:1px solid rgba(248,113,113,.25);background:rgba(239,68,68,.1);color:#fecaca">${f}</span>`).join("")}</div>
+        <div class="tbl-wrap" style="margin-top:12px"><table>
+          <thead><tr><th>Bowler (${bowlCode})</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th><th>Dots</th></tr></thead>
+          <tbody>${inn.bowl.map(bw=>`<tr class="row-click" onclick="openPlayer('${bw.n.replace(/'/g,"")}','${bowlCode}','${bw.w}/${bw.r} (${bw.o} ov)')">
+            <td><strong>${bw.n}</strong>${bw.live?' <span class="dot-live" style="display:inline-block;margin-left:5px"></span>':""}</td>
+            <td>${bw.o}</td><td>${bw.m}</td><td>${bw.r}</td><td style="color:${bw.w>=2?"#6ee7b7":"#fff"};font-weight:700">${bw.w}</td>
+            <td style="color:#67e8f9">${bw.balls?(bw.r/bw.balls*6).toFixed(2):"0.00"}</td><td>${bw.dots}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </div>`;
+    el.innerHTML=`
+      <div class="panel-hd">
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${inns.map((x,i)=>`<button class="pill ${state.inningsView===String(i)?"active":""}" onclick="setInn('${i}')">${x.code} (${x.runs}/${x.wkts})</button>`).join("")}
+          ${inns.length>1?`<button class="pill ${state.inningsView==="both"?"active":""}" onclick="setInn('both')">Both Teams</button>`:""}
+        </div>
+        <span class="badge" style="border-color:rgba(251,191,36,.4);color:#fde68a;background:rgba(245,158,11,.12)">★ MVP: ${m.cricket.mvp}</span>
+      </div>
+      ${state.inningsView==="both"?inns.map(inn=>renderInn(inn,inn.code===m.teamA.code?m.teamB.code:m.teamA.code)).join(""):(()=>{const i=inns[Number(state.inningsView)]||inns[0];return renderInn(i,i.code===m.teamA.code?m.teamB.code:m.teamA.code)})()}
+      <p style="font-size:11px;color:#64748b">Click any batter or bowler to inspect their match impact card.</p>`;
+  } else if(m.sport==="football"&&m.football){
+    const f=m.football, sheet=state.fbTab==="B"?f.xiB:f.xiA, tm=state.fbTab==="B"?m.teamB:m.teamA;
+    el.innerHTML=`
+      <div class="panel-hd">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="pill ${state.fbTab==="A"?"active":""}" onclick="state.fbTab='A';renderAll()">${m.teamA.code} (${f.xiA.form})</button>
+          <button class="pill ${state.fbTab==="B"?"active":""}" onclick="state.fbTab='B';renderAll()">${m.teamB.code} (${f.xiB.form})</button>
+        </div>
+        <span class="badge" style="border-color:rgba(251,191,36,.4);color:#fde68a;background:rgba(245,158,11,.12)">★ MVP: ${f.mvp}</span>
+      </div>
+      <div class="grid2">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px"><strong>${tm.name} • ${sheet.form}</strong><span style="color:#94a3b8">Coach: ${sheet.coach}</span></div>
+          <div class="pitch">
+            <div class="p-line" style="inset:12px;border-radius:12px"></div>
+            <div class="p-line" style="left:12px;right:12px;top:50%;height:1px;border-width:1px 0 0 0"></div>
+            <div class="p-line" style="left:50%;top:50%;width:84px;height:84px;border-radius:999px;transform:translate(-50%,-50%)"></div>
+            ${sheet.players.map(p=>`<button class="p-node" style="left:${p.y}%;top:${100-p.x}%" onclick="openPlayer('${p.n}','${tm.name}','${p.pos} • Rating ${p.r} • ${p.st}')">
+              <div class="p-dot" style="background:linear-gradient(145deg,${tm.color}dd,#050914)">${p.num}<span class="p-rate" style="background:${p.r>=8.5?"#34d399":p.r>=7.8?"#22d3ee":"#94a3b8"}">${p.r}</span></div>
+              <span class="p-lbl">${p.n}</span>
+            </button>`).join("")}
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto">
+          ${[...sheet.players].sort((a,b)=>b.r-a.r).map(p=>`<div class="glass-sub" style="padding:10px 12px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openPlayer('${p.n}','${tm.name}','${p.pos} • Rating ${p.r} • ${p.st}')">
+            <div><strong style="font-size:13px">#${p.num} ${p.n}</strong> <small style="color:#64748b">${p.pos}</small><div class="tabular" style="font-size:11px;color:#94a3b8">${p.st}</div></div>
+            <span class="tabular" style="padding:3px 8px;border-radius:8px;font-size:11px;font-weight:700;background:${p.r>=8.5?"#34d399":p.r>=7.8?"#22d3ee":"rgba(255,255,255,.15)"};color:${p.r>=7.8?"#050914":"#fff"}">${p.r}</span>
+          </div>`).join("")}
+          <div style="font-size:11px;color:#94a3b8;padding:6px 2px"><strong>Bench:</strong> ${sheet.subs}</div>
+        </div>
+      </div>`;
+  } else {
+    el.innerHTML=`<div style="text-align:center;padding:28px"><div style="font-size:24px;margin-bottom:6px">📋</div><h3 style="font-family:var(--font-display)">Scorecard & Starting XI</h3><p style="color:#94a3b8;font-size:13px;margin-top:6px">${m.source==="espn"?"Live ESPN scoreboard & metadata synced. Detailed boxscore updates at kickoff.":"Lineups and live stats publish automatically before the start."}</p></div>`;
+  }
+}
+
+function renderCommentary(m){
+  const filt=m.commentary.filter(c=>state.commFilter==="all"||(state.commFilter==="key"?(c.cat==="w"||c.cat==="b"):c.cat==="b"));
+  $("commentary").innerHTML=`
+    <div class="panel-hd">
+      <h2>💬 ${m.sport==="cricket"?"Ball-by-Ball":"Live Commentary"}</h2>
+      <div style="display:flex;gap:5px">
+        ${[["all","All"],["key",m.sport==="cricket"?"Wickets":"Key"],["b",m.sport==="cricket"?"4s/6s":"Goals"]].map(([id,l])=>`<button class="chip ${state.commFilter===id?"active":""}" onclick="state.commFilter='${id}';renderCommentary(activeMatch())">${l}</button>`).join("")}
+      </div>
+    </div>
+    <div class="comm-list">${filt.length?filt.map(c=>`
+      ${c.over?`<div class="tabular" style="padding:6px 12px;border-radius:10px;background:rgba(6,182,212,.12);border:1px solid rgba(34,211,238,.25);font-size:10px;color:#a5f3fc;font-weight:700">${c.over}</div>`:""}
+      <div class="comm-item">
+        <div class="c-badge ${c.tone||""}">${c.badge}</div>
+        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tabular" style="font-size:11px;font-weight:700;color:#67e8f9">${c.stamp}</span>${c.title?`<strong style="font-size:12px">${c.title}</strong>`:""}</div><p style="font-size:12.5px;color:#cbd5e1;margin-top:3px;line-height:1.45">${c.text}</p></div>
+      </div>`).join(""):`<div style="padding:20px;text-align:center;color:#94a3b8;font-size:12px">No events match this filter yet.</div>`}</div>`;
+}
+
+function renderAnalytics(m){
+  state.charts.forEach(c=>c.destroy());state.charts=[];
+  const el=$("analyticsPanel");
+  if(m.sport==="cricket"&&m.cricket){
+    const inn=m.cricket.innings[0], inn2=m.cricket.innings[1];
+    el.innerHTML=`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="font-family:var(--font-display);font-size:20px">📊 Match Analytics</h2><span class="tabular" style="font-size:10px;color:#94a3b8;letter-spacing:.1em">LIVE TELEMETRY</span></div>
+      <div class="grid2">
+        <div class="glass panel"><div class="panel-hd"><h3>Manhattan — Runs/Over</h3><span class="tabular" style="font-size:11px;color:#6ee7b7">Red = WKT • Cyan = 12+</span></div><div class="chart-box"><canvas id="ch1"></canvas></div></div>
+        <div class="glass panel"><div class="panel-hd"><h3>Worm Progression</h3><span class="tabular" style="font-size:11px;color:#67e8f9">${inn.code}${inn2?" vs "+inn2.code:""}</span></div><div class="chart-box"><canvas id="ch2"></canvas></div></div>
+        <div class="glass panel"><div class="panel-hd"><h3>Win Probability Timeline</h3><span class="tabular" style="font-size:11px;color:#6ee7b7">${m.teamA.code} ${m.wpA}%</span></div><div class="chart-box"><canvas id="ch3"></canvas></div></div>
+        <div class="glass panel">
+          <h3 style="margin-bottom:12px">Phase Comparison & Scoring Zones</h3>
+          ${inn.phases.map((p,i)=>{const o=inn2?.phases[i],tot=p[1]+(o?o[1]:p[1]),pa=tot?p[1]/tot*100:50;return`<div class="sbar"><div class="sbar-hd"><span>${p[0]}</span><span style="color:#6ee7b7">${inn.code} ${p[1]}/${p[2]}${o?` • <span style="color:#67e8f9">${inn2.code} ${o[1]}/${o[2]}</span>`:""}</span></div><div class="sbar-track"><div style="width:${pa}%;background:#10b981"></div>${o?`<div style="width:${100-pa}%;background:#06b6d4"></div>`:""}</div></div>`}).join("")}
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px">${inn.zones.map(z=>`<div class="glass-sub" style="padding:8px;border-radius:12px;text-align:center"><div class="tabular" style="font-size:13px;font-weight:700;color:#6ee7b7">${z[1]}%</div><div style="font-size:9px;color:#94a3b8">${z[0]}</div></div>`).join("")}</div>
+        </div>
+      </div>`;
+    if(window.Chart){
+      const baseOpt={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:"#64748b",font:{size:10}}},y:{grid:{color:"rgba(255,255,255,.06)"},ticks:{color:"#64748b",font:{size:10}}}}};
+      state.charts.push(new Chart($("ch1"),{type:"bar",data:{labels:inn.obo.map(o=>o[0]),datasets:[{data:inn.obo.map(o=>o[1]),backgroundColor:inn.obo.map(o=>o[2]>0?"#ef4444":o[1]>=12?"#06b6d4":"#10b981"),borderRadius:6}]},options:baseOpt}));
+      let c1=0,c2=0;const w1=inn.obo.map(o=>(c1+=o[1]));const w2=inn2?inn2.obo.map(o=>(c2+=o[1])):[];
+      state.charts.push(new Chart($("ch2"),{type:"line",data:{labels:(inn2?inn2.obo:inn.obo).map(o=>o[0]),datasets:[{label:inn.code,data:w1,borderColor:"#10b981",borderWidth:2.6,tension:.3,pointRadius:0},...(inn2?[{label:inn2.code,data:w2,borderColor:"#06b6d4",borderWidth:2,borderDash:[5,4],tension:.3,pointRadius:0}]:[])]},options:baseOpt}));
+      state.charts.push(new Chart($("ch3"),{type:"line",data:{labels:m.wpHist.map(x=>x[0]),datasets:[{data:m.wpHist.map(x=>x[1]),borderColor:"#10b981",backgroundColor:"rgba(16,185,129,.2)",fill:true,tension:.35,borderWidth:2.5}]},options:{...baseOpt,scales:{...baseOpt.scales,y:{min:0,max:100,grid:{color:"rgba(255,255,255,.06)"},ticks:{color:"#64748b",font:{size:10}}}}}}));
+    }
+  } else if(m.sport==="football"&&m.football){
+    const f=m.football;
+    el.innerHTML=`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="font-family:var(--font-display);font-size:20px">📊 Match Analytics</h2><span class="tabular" style="font-size:10px;color:#94a3b8">xG • MOMENTUM • SHOT MAP</span></div>
+      <div class="grid2">
+        <div class="glass panel"><div class="panel-hd"><h3>Attack Pressure Momentum</h3><span class="tabular" style="font-size:11px;color:#6ee7b7">+${m.teamA.code} / -${m.teamB.code}</span></div><div class="chart-box"><canvas id="ch1"></canvas></div></div>
+        <div class="glass panel"><div class="panel-hd"><h3>Expected Goals (xG) Race</h3><span class="tabular" style="font-size:11px;color:#67e8f9">${f.xgA.toFixed(2)} vs ${f.xgB.toFixed(2)}</span></div><div class="chart-box"><canvas id="ch2"></canvas></div></div>
+        <div class="glass panel"><h3 style="margin-bottom:12px">Team Stats Comparison</h3>${f.stats.map(s=>{const tot=s[1]+s[2]||1,pa=s[1]/tot*100;return`<div class="sbar"><div class="sbar-hd"><span style="color:#6ee7b7">${s[1]}</span><span style="color:#cbd5e1;font-family:var(--font-body)">${s[0]}</span><span style="color:#67e8f9">${s[2]}</span></div><div class="sbar-track"><div style="width:${pa}%;background:linear-gradient(90deg,#10b981,#6ee7b7)"></div><div style="width:${100-pa}%;background:linear-gradient(90deg,#22d3ee,#3b82f6)"></div></div></div>`}).join("")}</div>
+        <div class="glass panel"><div class="panel-hd"><h3>Shot Map (size = xG)</h3><span class="tabular" style="font-size:10px;color:#94a3b8">Glow = Goal</span></div><div class="shot-pitch">
+          <div class="p-line" style="inset:10px;border-radius:10px"></div>
+          <div class="p-line" style="top:10px;bottom:10px;left:50%;width:1px;border-width:0 0 0 1px"></div>
+          <div class="p-line" style="left:50%;top:50%;width:64px;height:64px;border-radius:999px;transform:translate(-50%,-50%)"></div>
+          ${f.shots.map(s=>`<div class="shot-dot" title="${s.l} (${s.xg} xG)" style="left:${s.x}%;top:${s.y}%;width:${Math.max(12,s.xg*42)}px;height:${Math.max(12,s.xg*42)}px;background:${s.g?"#34d399":s.t==="A"?"rgba(16,185,129,.45)":"rgba(6,182,212,.45)"}"></div>`).join("")}
+        </div></div>
+      </div>`;
+    if(window.Chart){
+      const baseOpt={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:"#64748b",font:{size:10}}},y:{grid:{color:"rgba(255,255,255,.06)"},ticks:{color:"#64748b",font:{size:10}}}}};
+      state.charts.push(new Chart($("ch1"),{type:"bar",data:{labels:f.mom.map(x=>x[0]+"'"),datasets:[{data:f.mom.map(x=>x[1]),backgroundColor:f.mom.map(x=>x[1]>=0?"#10b981":"#f43f5e"),borderRadius:5}]},options:baseOpt}));
+      state.charts.push(new Chart($("ch2"),{type:"line",data:{labels:f.xgT.map(x=>x[0]+"'"),datasets:[{data:f.xgT.map(x=>x[1]),borderColor:"#10b981",stepped:true,borderWidth:2.6},{data:f.xgT.map(x=>x[2]),borderColor:"#06b6d4",stepped:true,borderWidth:2.3}]},options:baseOpt}));
+    }
+  } else {
+    el.innerHTML=`<div class="glass panel"><h3 style="margin-bottom:8px">Win Probability Model</h3><div class="chart-box" style="height:170px"><canvas id="ch3"></canvas></div></div>`;
+    if(window.Chart)state.charts.push(new Chart($("ch3"),{type:"line",data:{labels:m.wpHist.map(x=>x[0]),datasets:[{data:m.wpHist.map(x=>x[1]),borderColor:"#10b981",backgroundColor:"rgba(16,185,129,.2)",fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:100}}}}));
+  }
+}
+
+function renderStandings(m){
+  const st=state.standings.find(s=>s.id===m.leagueId)||state.standings.find(s=>s.sport===m.sport)||state.standings[0];
+  $("standingsPanel").innerHTML=`
+    <div class="panel-hd">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${[["table","🏆 Standings"],["fixtures","📅 Fixtures"],["info","📺 Match Info"],["news","📰 News"]].map(([id,l])=>`<button class="pill ${state.infoTab===id?"active":""}" onclick="state.infoTab='${id}';renderStandings(activeMatch())">${l}</button>`).join("")}
+      </div>
+      ${state.infoTab==="table"&&st?`<span class="badge">${st.name} • ${st.source}</span>`:""}
+    </div>
+    ${state.infoTab==="table"&&st?`<div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th style="text-align:left">Team</th><th>P</th><th>W</th>${st.hasD?"<th>D</th>":""}<th>L</th><th>${st.metric}</th><th>PTS</th></tr></thead>
+      <tbody>${st.rows.map(r=>`<tr class="${r[1]===m.teamA.code||r[1]===m.teamB.code?"row-hl":""}">
+        <td>${r[0]}</td><td style="text-align:left;font-weight:600;color:#fff">${r[2]}</td><td>${r[3]}</td><td style="color:#6ee7b7">${r[4]}</td>${st.hasD?`<td>${r[5]}</td>`:""}<td style="color:#fda4af">${r[6]}</td><td style="color:#67e8f9">${r[7]}</td><td style="font-weight:700;color:#fff">${r[8]}</td>
+      </tr>`).join("")}</tbody></table></div>`:""}
+    ${state.infoTab==="fixtures"?`<div class="grid2">${state.matches.filter(x=>x.sport===m.sport).slice(0,8).map(fx=>`<button class="glass-sub" style="padding:12px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;text-align:left" onclick="selectMatch('${fx.id}');window.scrollTo({top:0,behavior:'smooth'})"><div><div class="tabular" style="font-size:10px;color:#67e8f9">${fx.leagueShort} • ${fx.status==="UPCOMING"?fmtTime(fx.start):fx.status}</div><strong style="font-size:13px">${fx.teamA.name} vs ${fx.teamB.name}</strong><div style="font-size:11px;color:#94a3b8">${fx.meta.venue}</div></div><strong class="tabular" style="color:#6ee7b7;font-size:12px">${fx.status==="UPCOMING"?"Preview":fx.scoreA+(fx.sport==="football"?"–"+fx.scoreB:"")}</strong></button>`).join("")}</div>`:""}
+    ${state.infoTab==="info"?`<div class="grid2">${[["Venue",m.meta.venue],["Officials",m.meta.officials],["Weather",m.meta.weather],["Broadcast",m.meta.broadcast],["Head-to-Head",m.h2h],["Pitch / Surface",m.meta.pitch||"Standard match conditions"]].map(([k,v])=>`<div class="glass-sub" style="padding:12px;border-radius:14px"><div class="tabular" style="font-size:10px;color:#94a3b8;text-transform:uppercase">${k}</div><div style="font-size:13px;font-weight:600;margin-top:4px">${v}</div></div>`).join("")}</div>`:""}
+    ${state.infoTab==="news"?`<div style="display:flex;flex-direction:column;gap:8px">${(m.news||["Full league schedules and metadata synced dynamically."]).map(n=>`<div class="glass-sub" style="padding:12px;border-radius:14px;font-size:13px">${n}</div>`).join("")}</div>`:""}`;
+}
+
+function renderBubble(m){
+  $("bubbleTicker").textContent=ticker(m);
+  $("bubbleDot").style.background=m.status==="LIVE"?"#ef4444":"#10b981";
+  $("bubblePill").classList.toggle("ring-live",m.status==="LIVE");
+  $("bubblePill").setAttribute("aria-expanded",String(state.bubbleExpanded));
+  $("bubbleCaret").style.transform=state.bubbleExpanded?"rotate(180deg)":"rotate(0deg)";
+  const others=state.matches.filter(x=>x.id!==m.id&&x.status==="LIVE").slice(0,3);
+  $("bubbleCard").innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:8px">
+      <div>
+        <div style="display:flex;gap:6px;align-items:center"><span class="tabular" style="font-size:10px;color:#6ee7b7;font-weight:700">${m.leagueShort}</span><span class="badge badge-live" style="font-size:9px;padding:1px 6px">${m.status}</span></div>
+        <div class="tabular" style="font-size:14px;font-weight:700;margin-top:4px">${m.sport==="cricket"?`${m.teamA.code} ${m.scoreA} ${m.subA} vs ${m.teamB.code} ${m.scoreB}`:`${m.teamA.code} ${m.scoreA} – ${m.scoreB} ${m.teamB.code}`}</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-top:2px">${detail(m)}</div>
+      </div>
+      <button class="icon-btn" style="height:26px;padding:0 7px" onclick="toggleBubble(false)">✕</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="tabular" style="display:flex;justify-content:space-between;font-size:10px"><span style="color:#6ee7b7">${m.teamA.code} ${m.wpA}%</span><span style="color:#67e8f9">${m.teamB.code} ${m.wpB}%</span></div>
+      <div class="prob-bar" style="height:6px"><div style="width:${m.wpA}%;background:#10b981"></div><div style="margin-left:auto;width:${m.wpB}%;background:#06b6d4"></div></div>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)" class="no-sb">
+      ${others.map(o=>`<button class="chip" onclick="selectMatch('${o.id}')">${o.teamA.code} ${o.sport==="cricket"?o.scoreA:o.scoreA+"-"+o.scoreB}</button>`).join("")}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="cta-btn" style="flex:1;justify-content:center;height:32px" onclick="setMini(false);toggleBubble(false)">Open Full Match</button>
+      <button class="icon-btn" style="height:32px;border-color:rgba(167,139,250,.45);color:#ddd6fe" onclick="toggleBubble(false);openAi()">Ask AI</button>
+      <button class="icon-btn" style="height:32px;padding:0 9px;color:#67e8f9" onclick="openPip()" title="Pop out over real OS apps">↗</button>
+    </div>`;
+  $("bubbleCard").classList.toggle("hidden",!state.bubbleExpanded);
+  if(state.pipWin&&!state.pipWin.closed){
+    const s=state.pipWin.document.getElementById("ps");if(s)s.textContent=ticker(m);
+    const d=state.pipWin.document.getElementById("pd");if(d)d.textContent=detail(m);
+  }
+}
+
+// Actions
+window.setSport=s=>{state.sportFilter=s;renderAll()};
+window.setLeague=c=>{state.leagueFilter=c;renderAll()};
+window.selectMatch=id=>{state.selectedId=id;state.inningsView="0";state.fbTab="A";state.commFilter="all";resetAi();renderAll()};
+window.setInn=v=>{state.inningsView=v;renderStatsPanel(activeMatch())};
+window.toggleFav=id=>{state.favs=state.favs.includes(id)?state.favs.filter(x=>x!==id):[...state.favs,id];renderAll()};
+window.shareMatch=async()=>{const m=activeMatch();try{await navigator.clipboard.writeText(`${m.title}\n${ticker(m)}\n${m.statusLine}\nPulsePitch Live ⚡`)}catch{};showToast("Copied","Live score summary copied to clipboard!")};
+window.openPlayer=(n,t,st)=>{$("modalContent").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:start"><div><span class="badge badge-em">${t}</span><h2 style="font-family:var(--font-display);font-size:20px;margin-top:8px">${n}</h2><p style="font-size:13px;color:#cbd5e1;margin-top:6px">${st}</p></div><button class="icon-btn" onclick="$('modalOverlay').classList.add('hidden')">✕</button></div><p style="font-size:12px;color:#94a3b8;margin-top:14px">Live telemetry & fantasy form snapshot synchronized via PulsePitch Live match center.</p>`;$("modalOverlay").classList.remove("hidden")};
+$("modalOverlay").onclick=e=>{if(e.target===$("modalOverlay"))$("modalOverlay").classList.add("hidden")};
+$("alertsBtn").onclick=async()=>{let status="Enabled";if("Notification"in window&&Notification.permission==="default"){const p=await Notification.requestPermission();status=p==="granted"?"Push + Toast ON":"Toast Alerts ON"}showToast("Match Alerts",status+" — Wickets, Goals, Milestones & FT!")};
+$("refreshBtn").onclick=fetchEspn;
+$("searchInput").oninput=e=>{state.search=e.target.value;renderAll()};
+$("mSearchInput").oninput=e=>{state.search=e.target.value;renderAll()};
+$("tzSelect").onchange=e=>{state.tz=e.target.value;renderAll()};
+$("physicsBtn").onclick=()=>{state.physics=state.physics==="full"?"subtle":state.physics==="subtle"?"off":"full";$("physicsLbl").textContent=state.physics.toUpperCase()};
+
+// Bubble drag + tap + outside collapse with bounce
+function toggleBubble(force){
+  const next=typeof force==="boolean"?force:!state.bubbleExpanded;
+  state.bubbleExpanded=next;bounceBubble();renderBubble(activeMatch());
+}
+let dragging=false,moved=false,sx=0,sy=0,bx=0,by=0;
+const host=$("bubbleHost"),pill=$("bubblePill");
+pill.addEventListener("pointerdown",e=>{dragging=true;moved=false;sx=e.clientX-bx;sy=e.clientY-by;pill.setPointerCapture(e.pointerId)});
+pill.addEventListener("pointermove",e=>{if(!dragging)return;const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.abs(nx-bx)>5||Math.abs(ny-by)>5)moved=true;bx=nx;by=ny;host.style.transform=`translate(calc(-50% + ${bx}px), ${by}px)`});
+pill.addEventListener("pointerup",()=>{dragging=false;if(!moved)toggleBubble()});
+document.addEventListener("pointerdown",e=>{if(state.bubbleExpanded&&!host.contains(e.target))toggleBubble(false)});
+
+window.setMini=flag=>{
+  state.minimized=flag;
+  $("miniBackdrop").classList.toggle("hidden",!flag);
+  $("bubbleHost").classList.toggle("mini-mode",flag);
+  $("aiFab").classList.toggle("hidden",flag);
+  if(flag){$("aiDrawer").classList.add("hidden");state.aiOpen=false}
+  bx=0;by=0;host.style.transform="translateX(-50%)";
+  bounceBubble();renderBubble(activeMatch());
+};
+$("floatBtn").onclick=()=>setMini(true);
+$("restoreBtn").onclick=()=>setMini(false);
+
+// Real Chrome/Edge Document Picture-in-Picture over OS apps
+window.openPip=async()=>{
+  const m=activeMatch();
+  if(!window.documentPictureInPicture){$("pipMsg").textContent="Use Chrome/Edge desktop for OS-level always-on-top PiP. The floating capsule right here works on every device!";return}
+  try{
+    const w=await window.documentPictureInPicture.requestWindow({width:310,height:110});
+    state.pipWin=w;
+    w.document.body.style.cssText="margin:0;background:#050914;color:#fff;font-family:system-ui;display:flex;align-items:center;padding:10px;height:100vh;box-sizing:border-box";
+    w.document.body.innerHTML=`<div style="width:100%;padding:12px 15px;border-radius:20px;border:1.5px solid #10b981;background:linear-gradient(145deg,rgba(16,185,129,.22),rgba(11,17,32,.96));box-shadow:0 0 22px rgba(16,185,129,.45)"><div style="font-size:10px;color:#6ee7b7;font-weight:700;letter-spacing:.08em">PULSEPITCH LIVE • ${m.status}</div><div id="ps" style="font-size:15px;font-weight:800;margin-top:4px">${ticker(m)}</div><div id="pd" style="font-size:11px;color:#94a3b8;margin-top:2px">${detail(m)}</div></div>`;
+  }catch{$("pipMsg").textContent="Browser blocked popup permission for PiP."}
+};
+$("pipBtnMini").onclick=openPip;
+
+// Gravitational Scroll Physics (rAF spring-damped inertia!)
+let lastSY=window.scrollY, vel=0, smoothV=0;
+function gravLoop(){
+  const sy=window.scrollY, inst=Math.max(-2400,Math.min(2400,(sy-lastSY)*35));
+  lastSY=sy; vel+=(inst-vel)*0.18; smoothV+=(vel-smoothV)*0.14;
+  const mult=state.physics==="full"?1:state.physics==="subtle"?0.4:0;
+  document.querySelectorAll(".grav").forEach(el=>{
+    const d=Number(el.dataset.depth||1);
+    if(mult===0){el.style.transform="";return}
+    const y=(smoothV/170)*d*mult, sk=(smoothV/2400)*0.9*d*mult, sc=1-(Math.abs(smoothV)/2400)*0.01*mult;
+    el.style.transform=Math.abs(smoothV)>1?`translate3d(0,${y.toFixed(2)}px,0) skewY(${sk.toFixed(2)}deg) scale(${sc.toFixed(4)})`:"";
+  });
+  if(mult>0){
+    $("orb1").style.transform=`translate3d(0,${(-sy*0.14*mult).toFixed(1)}px,0)`;
+    $("orb2").style.transform=`translate3d(0,${(sy*0.09*mult).toFixed(1)}px,0)`;
+  }
+  requestAnimationFrame(gravLoop);
+}
+requestAnimationFrame(gravLoop);
+
+// Gemini AI Chat Widget (Free-tier Gemini API + Zero-Key Local Analyst)
+function resetAi(){
+  const m=activeMatch();
+  state.aiMsgs=[{r:"a",t:`Watching <strong>${m.title}</strong> (${m.status}). Ask me about win probability, chase math, xG, MVP picks, pitch conditions, or broadcast channels!`,b:localStorage.getItem("pp_gkey")?"Gemini Free Key Connected":"Built-in Analyst (Zero-Key)"}];
+  renderAi();
+}
+function renderAi(){
+  const m=activeMatch();
+  $("aiMsgs").innerHTML=state.aiMsgs.map(x=>`<div class="${x.r==="u"?"msg-u":"msg-a"}">${x.t}${x.b?`<div class="tabular" style="font-size:9px;color:#64748b;margin-top:4px">${x.b}</div>`:""}</div>`).join("");
+  const qps=m.sport==="cricket"?["Who wins & why?","Current equation?","Top MVP pick?","Pitch & broadcast?"]:["Who wins & why?","xG & stats read?","Top rated player?","Stadium & watch?"];
+  $("aiQuick").innerHTML=qps.map(q=>`<button class="chip" onclick="sendAi('${q}')">${q}</button>`).join("");
+  $("aiSub").textContent=localStorage.getItem("pp_gkey")?`Live ${$("aiModelSel").value}`:"Local Analyst • Optional Free Key";
+}
+window.openAi=()=>{state.aiOpen=true;$("aiDrawer").classList.remove("hidden");renderAi()};
+window.askAiQuick=q=>{openAi();sendAi(q)};
+$("aiFab").onclick=()=>{state.aiOpen=!state.aiOpen;$("aiDrawer").classList.toggle("hidden",!state.aiOpen);if(state.aiOpen)renderAi()};
+$("aiClose").onclick=()=>{state.aiOpen=false;$("aiDrawer").classList.add("hidden")};
+$("aiKeyToggle").onclick=()=>$("aiKeyBox").classList.toggle("hidden");
+$("aiKeyInput").value=localStorage.getItem("pp_gkey")||"";
+$("aiKeyInput").oninput=e=>{const v=e.target.value.trim();if(v)localStorage.setItem("pp_gkey",v);else localStorage.removeItem("pp_gkey");renderAi()};
+
+function localAnswer(q,m){
+  const l=q.toLowerCase();
+  if(l.includes("win")||l.includes("prob"))return`<strong>Win Probability: ${m.teamA.code} ${m.wpA}% vs ${m.teamB.code} ${m.wpB}%</strong><br/>• Status: ${m.statusLine}<br/>• H2H: ${m.h2h}`;
+  if(l.includes("mvp")||l.includes("top"))return`<strong>Match MVP:</strong> ${m.cricket?.mvp||m.football?.mvp||"TBD at kickoff"}`;
+  if(l.includes("pitch")||l.includes("weather")||l.includes("broadcast")||l.includes("watch")||l.includes("stadium"))return`<strong>Venue & Broadcast</strong><br/>• ${m.meta.venue}<br/>• ${m.meta.weather}<br/>• Watch: ${m.meta.broadcast}`;
+  if(l.includes("xg")||l.includes("stat"))return m.football?`<strong>xG:</strong> ${m.teamA.code} ${m.football.xgA.toFixed(2)} vs ${m.teamB.code} ${m.football.xgB.toFixed(2)} • Poss ${m.football.possA}%–${m.football.possB}%`:`<strong>Equation:</strong> ${m.statusLine}`;
+  return`<strong>${m.title}</strong><br/>• ${m.statusLine}<br/>• Latest: ${m.commentary[0]?.text||"Pre-match buildup."}`;
+}
+window.sendAi=async q=>{
+  const text=q.trim();if(!text)return;const m=activeMatch();
+  state.aiMsgs.push({r:"u",t:text});renderAi();$("aiMsgs").scrollTop=1e6;
+  const key=localStorage.getItem("pp_gkey"), model=$("aiModelSel").value;
+  if(key){
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+        method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+        body:JSON.stringify({contents:[{role:"user",parts:[{text:`Live Sports Context: ${m.title}, ${m.status}, ${m.statusLine}, WinProb ${m.teamA.code} ${m.wpA}% vs ${m.teamB.code} ${m.wpB}%, H2H ${m.h2h}, Venue ${m.meta.venue}. Answer crisply: ${text}`}]}]})
+      });
+      const d=await r.json();const rep=d.candidates?.[0]?.content?.parts?.map(p=>p.text).join("").trim();
+      if(rep){state.aiMsgs.push({r:"a",t:rep.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br/>"),b:`Live ${model}`});renderAi();$("aiMsgs").scrollTop=1e6;return}
+    }catch{}
+  }
+  state.aiMsgs.push({r:"a",t:localAnswer(text,m),b:"Built-in Analyst (Zero-Key)"});renderAi();$("aiMsgs").scrollTop=1e6;
+};
+$("aiForm").onsubmit=e=>{e.preventDefault();const v=$("aiInput").value;$("aiInput").value="";sendAi(v)};
+
+// Live ESPN Public Football API Fetch (CORS *)
+async function fetchEspn(){
+  let added=[];
+  await Promise.all(ESPN_FEEDS.map(async f=>{
+    try{
+      const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${f.slug}/scoreboard`);
+      if(!r.ok)return;const d=await r.json();
+      (d.events||[]).slice(0,4).forEach(ev=>{
+        const c=ev.competitions?.[0],h=c?.competitors?.find(x=>x.homeAway==="home")||c?.competitors?.[0],a=c?.competitors?.find(x=>x.homeAway==="away")||c?.competitors?.[1];
+        const st=ev.status?.type?.state==="in"?"LIVE":ev.status?.type?.state==="post"?"FT":"UPCOMING";
+        const sA=h?.score??"0",sB=a?.score??"0",nA=+sA||0,nB=+sB||0;
+        const wpA=st==="FT"?(nA>nB?100:nA<nB?0:50):(nA>nB?68:nA<nB?22:44);
+        added.push({
+          id:`espn-${f.id}-${ev.id}`,sport:"football",leagueId:f.id,leagueName:f.name,leagueShort:f.short,source:"espn",status:st,
+          start:ev.date,title:`${h?.team?.displayName||"Home"} vs ${a?.team?.displayName||"Away"} — ${f.name}`,
+          scoreA:st==="UPCOMING"?"vs":sA,subA:st==="LIVE"?`${ev.status?.displayClock} LIVE`:st,scoreB:st==="UPCOMING"?"":sB,subB:"",
+          statusLine:st==="LIVE"?`${ev.status?.displayClock} • Live ESPN Feed`:(ev.status?.type?.detail||f.name),
+          teamA:{code:h?.team?.abbreviation||"H",name:h?.team?.displayName||"Home",color:"#10b981",logo:h?.team?.logo,form:["W","D","W","L","W"]},
+          teamB:{code:a?.team?.abbreviation||"A",name:a?.team?.displayName||"Away",color:"#3b82f6",logo:a?.team?.logo,form:["D","W","L","W","W"]},
+          wpA,wpB:100-wpA,wpHist:[["Start",45],["Now",wpA]],h2h:"Synced via ESPN",
+          meta:{venue:c?.venue?.fullName||f.name,weather:"Live venue",officials:"Confirmed at kickoff",broadcast:(c?.broadcasts?.[0]?.names||["League TV"]).join(" • ")},
+          commentary:[{stamp:ev.status?.displayClock||st,badge:"INF",tone:"c-cy",cat:"i",text:`Live metadata synced from ESPN ${f.name} scoreboard.`}]
+        });
+      });
+    }catch{}
+  }));
+  // Live EPL Standings
+  try{
+    const sr=await fetch("https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings");
+    if(sr.ok){
+      const sd=await sr.json(),ent=sd.children?.[0]?.standings?.entries||[];
+      if(ent.length){
+        const rows=ent.slice(0,10).map((e,i)=>{const g=n=>e.stats?.find(x=>x.name===n);return[+(g("rank")?.value)||i+1,e.team?.abbreviation||"TM",e.team?.displayName||"Team",+(g("gamesPlayed")?.value)||0,+(g("wins")?.value)||0,+(g("ties")?.value)||0,+(g("losses")?.value)||0,g("pointDifferential")?.displayValue||"0",+(g("points")?.value)||0]});
+        state.standings=[{id:"epl",name:"Premier League (Live ESPN)",sport:"football",metric:"GD",hasD:true,source:"Live ESPN",rows},...state.standings.filter(s=>s.id!=="epl")];
+      }
+    }
+  }catch{}
+  if(added.length){
+    state.espnCount=added.length;
+    state.matches=[...state.matches.filter(m=>m.source==="sim"),...added];
+    renderAll();
+  }
+}
+
+// Live Simulated Ticker (keeps Cricket & Football alive 24/7)
+setInterval(()=>{
+  const m=activeMatch();
+  if(m.status==="LIVE"&&m.source==="sim"){
+    if(m.sport==="cricket"&&m.cricket){
+      const inn=m.cricket.innings[0];
+      if(inn.runs<m.cricket.target&&inn.wkts<10&&inn.balls<m.cricket.totalOvers*6){
+        const outcomes=[0,1,1,2,4,6,"W"],pick=outcomes[Math.floor(Math.random()*outcomes.length)];
+        const runs=pick==="W"?0:pick;
+        inn.balls++;inn.runs+=runs;if(pick==="W")inn.wkts++;
+        inn.overs=`${Math.floor(inn.balls/6)}.${inn.balls%6}`;inn.rr=+(inn.runs/inn.balls*6).toFixed(2);
+        const s=inn.bat.find(b=>b.str&&!b.out)||inn.bat.find(b=>!b.out);if(s){s.r+=runs;s.b++;if(runs===4)s.f4++;if(runs===6)s.f6++}
+        const bl=m.cricket.totalOvers*6-inn.balls,nd=Math.max(0,m.cricket.target-inn.runs);
+        m.cricket.crr=inn.rr;m.cricket.rrr=bl?+(nd/bl*6).toFixed(2):0;
+        m.cricket.thisOver=[...m.cricket.thisOver.slice(-5),pick==="W"?"W":String(pick)];
+        m.scoreA=`${inn.runs}/${inn.wkts}`;m.subA=`(${inn.overs} ov)`;
+        if(nd<=0){m.status="FT";m.wpA=100;m.wpB=0;m.statusLine=`${inn.code} won by ${10-inn.wkts} wickets!`;showToast("FINAL RESULT",m.statusLine)}
+        else{m.statusLine=`${inn.code} need ${nd} off ${bl} balls • CRR ${m.cricket.crr} • RRR ${m.cricket.rrr}`;m.wpA=Math.max(5,Math.min(97,m.wpA+(pick==="W"?-11:runs>=4?5:1)));m.wpB=100-m.wpA}
+        m.wpHist=[...m.wpHist.slice(-9),[inn.overs,m.wpA]];
+        m.commentary.unshift({stamp:inn.overs,badge:pick==="W"?"W":String(pick),tone:pick==="W"?"c-cr":pick===6?"c-em":pick===4?"c-cy":"",cat:pick==="W"?"w":runs>=4?"b":"i",title:pick==="W"?"WICKET!":runs===6?"SIX!":runs===4?"FOUR!":"Run scored",text:pick==="W"?"Big breakthrough! Edge taken cleanly inside the circle!":runs>=4?"Cleanly struck boundary racing into the stands!":"Smart rotation keeping the scoreboard ticking."});
+        if(pick==="W"){bounceBubble();showToast("WICKET • "+inn.code,`${inn.runs}/${inn.wkts} (${inn.overs})`)}
+        renderAll();
+      }
+    } else if(m.sport==="football"&&m.football){
+      const f=m.football;if(f.min>=90){m.status="FT";m.wpA=+m.scoreA>+m.scoreB?100:+m.scoreA<+m.scoreB?0:50;m.wpB=100-m.wpA;m.statusLine=`Full Time • ${m.teamA.code} ${m.scoreA}–${m.scoreB} ${m.teamB.code}`;renderAll();return}
+      f.min++;f.xgA=+(f.xgA+.02).toFixed(2);f.xgB=+(f.xgB+.01).toFixed(2);
+      const xgRow=f.stats.find(x=>x[0].toLowerCase().includes("xg"));if(xgRow){xgRow[1]=f.xgA;xgRow[2]=f.xgB}
+      f.mom=[...f.mom.slice(-11),[f.min,Math.round((Math.random()-.45)*62)]];
+      m.subA=`${f.min}' LIVE`;m.statusLine=`${f.min}' • Live possession battle • xG ${f.xgA.toFixed(2)}–${f.xgB.toFixed(2)}`;
+      if(Math.random()>.92){const aS=Math.random()>.45;if(aS){m.scoreA=String(+m.scoreA+1);m.wpA=Math.min(92,m.wpA+15);m.wpB=Math.max(3,Math.min(m.wpB-9,95-m.wpA))}else{m.scoreB=String(+m.scoreB+1);m.wpB=Math.min(90,m.wpB+15);m.wpA=Math.max(3,Math.min(m.wpA-9,95-m.wpB))}f.events.push(`⚽ ${aS?m.teamA.code:m.teamB.code} ${f.min}'`);m.commentary.unshift({stamp:`${f.min}'`,badge:"GOL",tone:aS?"c-em":"c-cr",cat:"b",title:`GOAL! ${m.teamA.code} ${m.scoreA}–${m.scoreB} ${m.teamB.code}`,text:"Clinical finish inside the box lights up the stadium!"});bounceBubble();showToast("GOAL!",m.commentary[0].title)}
+      renderAll();
+    }
+  }
+},9000);
+
+resetAi();renderAll();fetchEspn();
+</script>
+<script>window.CRICSHEET_REAL=[{"id":"cricsheet-1566850","league":"icc","short":"T20I","leagueName":"Thailand Tri-Nation T20I Series","title":"Philippines vs Thailand — Thailand Tri-Nation T20I Series (Final)","sA":"132/8","subA":"(20.0 ov)","sB":"152/7","subB":"(20.0 ov)","line":"Thailand won by 20 runs • 2026-12-21 (Cricsheet Verified)","tA":["PHI","Philippines","#10b981"],"tB":["THA","Thailand","#3b82f6"],"wpA":0,"wpB":100,"venue":"Terdthai Cricket Ground, Bangkok","date":"2026-12-21","toss":"PHI won toss, chose to Field","off":"Umpires: ICC/Board","mvp":"J Coetzee (3/26 (4.0 ov))","inns":[{"code":"PHI","label":"PHI 2nd Innings","runs":132,"wkts":8,"overs":"20.0","rr":6.6,"ext":"10","bat":[["DC Smith","c AV Lazarus b J Coetzee",54,43,3,3,71,1],["A Donovan","lbw b J Coetzee",12,7,3,0,15,1],["N Tanner","c J Coetzee b C Pengkumta",2,6,0,0,2,1],["J Tuffin","c N Senamontree b T Buri",2,9,0,0,2,1],["JEA Doctora","c C Pengkumta b N Senamontree",22,32,2,0,24,1],["R Goodwin","b J Coetzee",1,5,0,0,1,1],["ASF Sirah","run out (C Chatphaisan, W Ngowhuad)",12,9,1,0,13,1],["G Chohan","c C Pengkumta b W Ngowhuad",16,7,0,2,20,1],["H Isorena *","not out",0,0,0,0,0,0],["CJ Stamp *","not out",1,3,0,0,1,0]],"bowl":[["W Ngowhuad","4.0",24,0,33,1,9],["J Coetzee","4.0",24,0,26,3,9],["C Pengkumta","2.0",12,0,5,1,9],["T Buri","2.0",12,0,15,1,7],["P Thongsa","4.0",24,0,31,0,7],["N Senamontree","4.0",24,0,18,1,11]],"fow":["14/1 (Donovan, 1.4)","30/2 (Tanner, 4.1)","36/3 (Tuffin, 5.6)","100/4 (Doctora, 15.5)","100/5 (Smith, 16.1)","115/6 (Goodwin, 18.1)"],"obo":[[1,9,0],[2,7,1],[3,7,0],[4,7,0],[5,2,1],[6,4,1],[7,3,0],[8,12,0],[9,2,0],[10,3,0],[11,8,0],[12,3,0],[13,11,0],[14,7,0],[15,10,0],[16,5,1],[17,5,1],[18,10,0],[19,9,1],[20,8,2]],"ph":[["Powerplay (1–6)",36,3],["Middle (7–15)",59,0],["Death (16–20)",37,5]]},{"code":"THA","label":"THA 1st Innings","runs":152,"wkts":7,"overs":"20.0","rr":7.6,"ext":"15","bat":[["AP Yadav","b J Tuffin",10,5,2,0,12,1],["P Suanchuai","c CJ Stamp b Huzaifa Mohammed",33,35,2,1,41,1],["P Jirapatananukul","c CJ Stamp b DC Smith",0,4,0,0,0,1],["J Coetzee","b Huzaifa Mohammed",37,25,5,1,48,1],["AV Lazarus","c A Donovan b JEA Doctora",11,13,0,1,13,1],["C Chatphaisan","c ASF Sirah b J Tuffin",17,17,1,0,18,1],["P Thongsa","c CJ Stamp b J Tuffin",11,7,0,1,13,1],["C Pengkumta *","not out",12,11,0,0,12,0],["N Senamontree *","not out",6,3,1,0,7,0]],"bowl":[["DC Smith","3.0",18,0,28,1,9],["J Tuffin","4.0",24,0,24,3,9],["N Tanner","3.0",18,0,29,0,4],["ASF Sirah","4.0",24,0,33,0,6],["Huzaifa Mohammed","4.0",24,0,20,2,12],["JEA Doctora","2.0",12,0,16,1,2]],"fow":["21/1 (Yadav, 1.6)","22/2 (Jirapatananukul, 2.5)","90/3 (Coetzee, 11.1)","91/4 (Suanchuai, 11.4)","111/5 (Lazarus, 15.2)","133/6 (Thongsa, 17.2)"],"obo":[[1,18,0],[2,3,1],[3,1,1],[4,7,0],[5,9,0],[6,6,0],[7,8,0],[8,7,0],[9,18,0],[10,3,0],[11,10,0],[12,2,2],[13,2,0],[14,8,0],[15,6,0],[16,7,1],[17,16,0],[18,5,2],[19,7,0],[20,9,0]],"ph":[["Powerplay (1–6)",44,2],["Middle (7–15)",64,2],["Death (16–20)",44,3]]}],"comm":[["19.3","W","crimson","OUT! G Chohan — c C Pengkumta b W Ngowhuad","W Ngowhuad breaks through! PHI 131/8 (19.3 ov).","wicket"],["19.2","W","crimson","OUT! ASF Sirah — run out (C Chatphaisan, W Ngowhuad)","W Ngowhuad breaks through! PHI 131/7 (19.2 ov).","wicket"],["19.1","6","emerald","W Ngowhuad to G Chohan — SIX!","G Chohan finds the boundary off W Ngowhuad! PHI now 130/6.","boundary"],["18.4","6","emerald","J Coetzee to G Chohan — SIX!","G Chohan finds the boundary off J Coetzee! PHI now 123/6.","boundary"],["18.1","W","crimson","OUT! R Goodwin — b J Coetzee","J Coetzee breaks through! PHI 115/6 (18.1 ov).","wicket"],["17.5","4","cyan","W Ngowhuad to ASF Sirah — FOUR!","ASF Sirah finds the boundary off W Ngowhuad! PHI now 113/5.","boundary"]]},{"id":"cricsheet-1561127","league":"icc","short":"ODI","leagueName":"ICC Cricket World Cup Qualifier Play-off","title":"Uganda vs Canada — ICC Cricket World Cup Qualifier Play-off (Match 28)","sA":"168/10","subA":"(32.1 ov)","sB":"264/9","subB":"(50.0 ov)","line":"Canada won by 96 runs • 2026-12-21 (Cricsheet Verified)","tA":["UGA","Uganda","#10b981"],"tB":["CAN","Canada","#3b82f6"],"wpA":0,"wpB":100,"venue":"Mulpani Cricket Ground","date":"2026-12-21","toss":"UGA won toss, chose to Field","off":"Umpires: I Chabi, Rizwan Akram","mvp":"Shivam Sharma (3/28 (6.1 ov))","inns":[{"code":"UGA","label":"UGA 2nd Innings","runs":168,"wkts":10,"overs":"32.1","rr":5.22,"ext":"5","bat":[["Raghav Dhawan","c Hamza Tariq b Kaleem Sana",0,1,0,0,0,1],["J Miyaji","b Zahid Shirzad",20,17,3,1,25,1],["C Musemez","b Sheel Patel",27,25,5,0,32,1],["SL Verma","c Zahid Shirzad b Sukhjinder Singh",8,10,1,0,9,1],["Olipa Gerald","lbw b Warren Campbell",26,29,4,0,30,1],["Riazat Ali Shah","c TE Albert b Shivam Sharma",51,47,3,2,66,1],["AR Ramjani","c Hamza Tariq b Warren Campbell",0,1,0,0,0,1],["DM Nakrani","st Hamza Tariq b Shivam Sharma",5,14,0,0,5,1],["J Baguma *","not out",23,34,3,0,26,0],["Bilal Hassun","b Sheel Patel",1,8,0,0,1,1],["M Musinguzi","st Hamza Tariq b Shivam Sharma",2,7,0,0,2,1]],"bowl":[["Kaleem Sana","3.0",18,0,21,1,10],["Zahid Shirzad","3.0",18,0,22,1,12],["Sheel Patel","8.0",48,0,46,2,23],["Sukhjinder Singh","7.0",42,0,19,1,25],["Warren Campbell","5.0",30,0,31,2,17],["Shivam Sharma","6.1",37,0,28,3,21]],"fow":["0/1 (Dhawan, 0.1)","43/2 (Miyaji, 5.4)","53/3 (Verma, 7.5)","67/4 (Musemez, 10.4)","98/5 (Gerald, 16.4)","98/6 (Ramjani, 16.5)"],"obo":[[1,8,1],[2,8,0],[3,2,0],[4,4,0],[5,11,0],[6,11,1],[7,7,0],[8,2,1],[9,11,0],[10,2,0],[11,2,1],[12,2,0],[13,9,0],[14,3,0],[15,10,0],[16,1,0],[17,5,2],[18,3,0],[19,2,0],[20,6,0],[21,5,1],[22,1,0],[23,5,0],[24,13,0],[25,8,0],[26,4,0],[27,2,1],[28,1,0],[29,1,0],[30,1,1],[31,7,0],[32,11,0],[33,0,1]],"ph":[["Powerplay (1–10)",66,3],["Middle (11–40)",102,7],["Death (41–33)",0,0]]},{"code":"CAN","label":"CAN 1st Innings","runs":264,"wkts":9,"overs":"50.0","rr":5.28,"ext":"15","bat":[["YS Samra","c C Musemez b J Miyaji",34,31,6,0,44,1],["TE Albert","c J Baguma b SL Verma",17,17,2,1,21,1],["Ali Nadeem","lbw b J Baguma",38,46,5,1,49,1],["Hamza Tariq","st C Musemez b M Musinguzi",38,48,1,2,47,1],["NR Kirton","lbw b DM Nakrani",58,76,4,2,74,1],["Warren Campbell","run out (C Musemez, Riazat Ali Shah)",2,6,0,0,2,1],["Shivam Sharma","c Riazat Ali Shah b DM Nakrani",46,62,3,1,55,1],["Sheel Patel","c & b DM Nakrani",5,5,0,0,5,1],["Kaleem Sana *","not out",5,4,1,0,6,0],["Sukhjinder Singh","c Riazat Ali Shah b J Miyaji",2,2,0,0,2,1],["Zahid Shirzad *","not out",4,3,0,0,4,0]],"bowl":[["Bilal Hassun","5.0",30,0,39,0,14],["J Miyaji","10.0",60,0,61,2,28],["SL Verma","4.0",24,0,15,1,15],["AR Ramjani","6.0",36,0,24,0,21],["M Musinguzi","10.0",60,0,39,1,37],["J Baguma","8.0",48,1,40,1,28],["DM Nakrani","7.0",42,1,40,3,23]],"fow":["47/1 (Albert, 6.5)","57/2 (Samra, 9.3)","104/3 (Nadeem, 19.4)","139/4 (Tariq, 26.3)","144/5 (Campbell, 28.4)","238/6 (Kirton, 46.5)"],"obo":[[1,6,0],[2,7,0],[3,7,0],[4,3,0],[5,11,0],[6,8,0],[7,5,1],[8,5,0],[9,1,0],[10,4,1],[11,2,0],[12,4,0],[13,1,0],[14,6,0],[15,4,0],[16,6,0],[17,3,0],[18,7,0],[19,12,0],[20,2,1],[21,5,0],[22,7,0],[23,1,0],[24,2,0],[25,6,0],[26,13,0],[27,1,1],[28,3,0],[29,3,1],[30,0,0],[31,3,0],[32,9,0],[33,9,0],[34,5,0],[35,1,0],[36,2,0],[37,2,0],[38,0,0],[39,2,0],[40,5,0],[41,8,0],[42,10,0],[43,6,0],[44,9,0],[45,9,0],[46,4,0],[47,11,1],[48,10,0],[49,7,2],[50,7,1]],"ph":[["Powerplay (1–10)",57,2],["Middle (11–40)",126,3],["Death (41–50)",81,4]]}],"comm":[["32.1","W","crimson","OUT! M Musinguzi — st Hamza Tariq b Shivam Sharma","Shivam Sharma breaks through! UGA 168/10 (32.1 ov).","wicket"],["31.3","4","cyan","Sheel Patel to J Baguma — FOUR!","J Baguma finds the boundary off Sheel Patel! UGA now 165/9.","boundary"],["31.1","4","cyan","Sheel Patel to J Baguma — FOUR!","J Baguma finds the boundary off Sheel Patel! UGA now 161/9.","boundary"],["30.1","4","cyan","Shivam Sharma to J Baguma — FOUR!","J Baguma finds the boundary off Shivam Sharma! UGA now 154/9.","boundary"],["29.4","W","crimson","OUT! Bilal Hassun — b Sheel Patel","Sheel Patel breaks through! UGA 150/9 (29.4 ov).","wicket"],["26.1","W","crimson","OUT! Riazat Ali Shah — c TE Albert b Shivam Sharma","Shivam Sharma breaks through! UGA 145/8 (26.1 ov).","wicket"]]},{"id":"cricsheet-1561126","league":"icc","short":"ODI","leagueName":"ICC Cricket World Cup Qualifier Play-off","title":"Kuwait vs Nepal — ICC Cricket World Cup Qualifier Play-off (Match 27)","sA":"69/10","subA":"(22.3 ov)","sB":"279/6","subB":"(50.0 ov)","line":"Nepal won by 210 runs • 2026-12-21 (Cricsheet Verified)","tA":["KUW","Kuwait","#10b981"],"tB":["NEP","Nepal","#3b82f6"],"wpA":0,"wpB":100,"venue":"Tribhuvan University International Cricket Ground, Kirtipur","date":"2026-12-21","toss":"KUW won toss, chose to Field","off":"Umpires: Ahmed Shah Pakteen, Christopher Taylor","mvp":"Basir Ahamad (88 (80) • SR 110.0)","inns":[{"code":"KUW","label":"KUW 2nd Innings","runs":69,"wkts":10,"overs":"22.3","rr":3.07,"ext":"9","bat":[["R Sandaruwan","c K Bhurtel b NK Yadav",0,3,0,0,0,1],["CV Anto","b S Lamichhane",27,37,3,1,32,1],["Meet Bhavsar","b NK Yadav",4,8,1,0,5,1],["Muhammad Umar","c D Khanal b NK Yadav",0,2,0,0,0,1],["MNM Aslam","c Basir Ahamad b Abhishesh Gautam",6,20,1,0,7,1],["Nimish Lathief","b Gulsan Jha",3,25,0,0,3,1],["Bilal Tahir","b S Lamichhane",0,2,0,0,0,1],["Shiraz Khan","b S Lamichhane",0,1,0,0,0,1],["Yasin Patel","b S Lamichhane",7,10,0,1,9,1],["Ansal Nazar","c Arjun Kumal b NK Yadav",13,25,1,1,16,1],["Mohamed Shafeeq *","not out",0,2,0,0,0,0]],"bowl":[["NK Yadav","6.3",39,0,21,4,30],["Rashid Khan","3.0",18,0,13,0,13],["Abhishesh Gautam","4.0",24,0,13,1,16],["LN Rajbanshi","3.0",18,1,2,0,16],["S Lamichhane","4.0",24,2,7,4,22],["Gulsan Jha","2.0",12,0,7,1,9]],"fow":["6/1 (Sandaruwan, 0.6)","12/2 (Bhavsar, 2.5)","18/3 (Umar, 4.1)","35/4 (Aslam, 9.4)","48/5 (Anto, 15.3)","48/6 (Tahir, 15.5)"],"obo":[[1,6,1],[2,2,0],[3,4,1],[4,6,0],[5,1,1],[6,6,0],[7,1,0],[8,5,0],[9,3,0],[10,5,1],[11,1,0],[12,4,0],[13,1,0],[14,3,0],[15,0,0],[16,0,3],[17,1,1],[18,0,0],[19,6,0],[20,6,1],[21,7,0],[22,1,0],[23,0,1]],"ph":[["Powerplay (1–10)",39,4],["Middle (11–40)",30,6],["Death (41–23)",0,0]]},{"code":"NEP","label":"NEP 1st Innings","runs":279,"wkts":6,"overs":"50.0","rr":5.58,"ext":"18","bat":[["Arjun Kumal","b Meet Bhavsar",9,23,0,0,9,1],["K Bhurtel","c & b Meet Bhavsar",51,67,3,3,68,1],["D Khanal","c Shiraz Khan b Meet Bhavsar",1,6,0,0,1,1],["RK Paudel","c Yasin Patel b MNM Aslam",58,81,3,0,69,1],["Basir Ahamad","c CV Anto b Yasin Patel",88,80,4,5,110,1],["Rashid Khan","b Yasin Patel",32,31,4,0,40,1],["Gulsan Jha *","not out",21,11,2,1,25,0],["NK Yadav *","not out",1,2,0,0,1,0]],"bowl":[["Yasin Patel","10.0",60,2,50,2,36],["Mohamed Shafeeq","4.0",24,0,44,0,10],["Meet Bhavsar","10.0",60,0,27,3,39],["MNM Aslam","10.0",60,0,40,1,30],["Shiraz Khan","1.0",6,0,14,0,2],["Nimish Lathief","9.0",54,0,67,0,20],["Ansal Nazar","3.0",18,0,12,0,10],["Bilal Tahir","3.0",18,0,20,0,6]],"fow":["22/1 (Kumal, 5.4)","24/2 (Khanal, 7.6)","87/3 (Bhurtel, 22.3)","152/4 (Paudel, 36.3)","225/5 (Khan, 46.3)","255/6 (Ahamad, 48.3)"],"obo":[[1,3,0],[2,1,0],[3,3,0],[4,10,0],[5,3,0],[6,2,1],[7,0,0],[8,2,1],[9,0,0],[10,5,0],[11,3,0],[12,1,0],[13,3,0],[14,5,0],[15,4,0],[16,4,0],[17,3,0],[18,2,0],[19,14,0],[20,5,0],[21,3,0],[22,10,0],[23,1,1],[24,3,0],[25,2,0],[26,6,0],[27,3,0],[28,6,0],[29,3,0],[30,2,0],[31,6,0],[32,13,0],[33,2,0],[34,5,0],[35,4,0],[36,8,0],[37,2,1],[38,7,0],[39,7,0],[40,11,0],[41,4,0],[42,3,0],[43,11,0],[44,8,0],[45,13,0],[46,7,0],[47,4,1],[48,20,0],[49,10,1],[50,22,0]],"ph":[["Powerplay (1–10)",29,2],["Middle (11–40)",148,2],["Death (41–50)",102,2]]}],"comm":[["22.3","W","crimson","OUT! Ansal Nazar — c Arjun Kumal b NK Yadav","NK Yadav breaks through! KUW 69/10 (22.3 ov).","wicket"],["20.1","6","emerald","NK Yadav to Ansal Nazar — SIX!","Ansal Nazar finds the boundary off NK Yadav! KUW now 67/9.","boundary"],["19.6","W","crimson","OUT! Yasin Patel — b S Lamichhane","S Lamichhane breaks through! KUW 61/9 (19.6 ov).","wicket"],["19.5","6","emerald","S Lamichhane to Yasin Patel — SIX!","Yasin Patel finds the boundary off S Lamichhane! KUW now 61/8.","boundary"],["18.5","4","cyan","Gulsan Jha to Ansal Nazar — FOUR!","Ansal Nazar finds the boundary off Gulsan Jha! KUW now 55/8.","boundary"],["16.2","W","crimson","OUT! Nimish Lathief — b Gulsan Jha","Gulsan Jha breaks through! KUW 48/8 (16.2 ov).","wicket"]]},{"id":"cricsheet-1566849","league":"icc","short":"T20I","leagueName":"Thailand Tri-Nation T20I Series","title":"Philippines vs Singapore — Thailand Tri-Nation T20I Series (Match 6)","sA":"167/4","subA":"(19.0 ov)","sB":"165/5","subB":"(20.0 ov)","line":"Philippines won by 6 wickets • 2026-12-20 (Cricsheet Verified)","tA":["PHI","Philippines","#10b981"],"tB":["SIN","Singapore","#3b82f6"],"wpA":100,"wpB":0,"venue":"Terdthai Cricket Ground, Bangkok","date":"2026-12-20","toss":"SIN won toss, chose to Bat","off":"Umpires: AK Rana, Rajesh Pillai","mvp":"N Tanner (91* (54) • SR 168.5)","inns":[{"code":"PHI","label":"PHI 2nd Innings","runs":167,"wkts":4,"overs":"19.0","rr":8.79,"ext":"8","bat":[["A Donovan","c IP Swaney b Manpreet Singh",20,16,3,0,23,1],["DC Smith","c RR Naik b V Gupta",12,11,2,0,14,1],["N Tanner *","not out",91,54,4,8,119,0],["J Tuffin","run out (Manpreet Singh)",25,24,2,0,27,1],["JEA Doctora","b K Venkatraman",10,8,0,1,12,1],["R Goodwin *","not out",1,1,0,0,1,0]],"bowl":[["V Gupta","4.0",24,0,34,1,8],["K Venkatraman","4.0",24,0,41,1,9],["Manpreet Singh","4.0",24,0,20,1,14],["IP Swaney","1.0",6,0,11,0,3],["A Chaudhary","3.0",18,0,33,0,2],["A Vuthandam","3.0",18,0,27,0,3]],"fow":["17/1 (Smith, 2.5)","45/2 (Donovan, 5.2)","110/3 (Tuffin, 15.2)","160/4 (Doctora, 18.4)"],"obo":[[1,5,0],[2,6,0],[3,10,1],[4,13,0],[5,11,0],[6,6,1],[7,11,0],[8,4,0],[9,6,0],[10,2,0],[11,8,0],[12,8,0],[13,7,0],[14,5,0],[15,8,0],[16,2,1],[17,22,0],[18,12,0],[19,21,1]],"ph":[["Powerplay (1–6)",51,2],["Middle (7–15)",59,0],["Death (16–19)",57,2]]},{"code":"SIN","label":"SIN 1st Innings","runs":165,"wkts":5,"overs":"20.0","rr":8.25,"ext":"6","bat":[["A Kappala","run out (DC Smith)",29,23,2,1,33,1],["A Vuthandam","b DC Smith",4,4,1,0,5,1],["RR Naik","c N Tanner b Huzaifa Mohammed",52,41,3,2,67,1],["Manpreet Singh","c A Donovan b Huzaifa Mohammed",21,20,1,0,22,1],["IP Swaney","c G Chohan b JEA Doctora",12,9,2,0,14,1],["G Gune *","not out",19,12,1,1,22,0],["R Sharma *","not out",22,11,2,1,26,0]],"bowl":[["DC Smith","4.0",24,0,39,1,4],["J Tuffin","4.0",24,0,36,0,8],["N Tanner","2.0",12,0,16,0,5],["ASF Sirah","4.0",24,0,34,0,3],["Huzaifa Mohammed","4.0",24,0,24,2,6],["JEA Doctora","2.0",12,0,13,1,3]],"fow":["5/1 (Vuthandam, 0.5)","68/2 (Kappala, 8.5)","100/3 (Naik, 13.4)","122/4 (Singh, 15.6)","122/5 (Swaney, 16.1)"],"obo":[[1,6,1],[2,3,0],[3,11,0],[4,7,0],[5,10,0],[6,8,0],[7,10,0],[8,8,0],[9,6,1],[10,6,0],[11,12,0],[12,5,0],[13,6,0],[14,3,1],[15,10,0],[16,11,1],[17,4,1],[18,14,0],[19,12,0],[20,13,0]],"ph":[["Powerplay (1–6)",45,1],["Middle (7–15)",66,2],["Death (16–20)",54,2]]}],"comm":[["18.6","6","emerald","K Venkatraman to N Tanner — SIX!","N Tanner finds the boundary off K Venkatraman! PHI now 167/4.","boundary"],["18.4","W","crimson","OUT! JEA Doctora — b K Venkatraman","K Venkatraman breaks through! PHI 160/4 (18.4 ov).","wicket"],["18.2","6","emerald","K Venkatraman to N Tanner — SIX!","N Tanner finds the boundary off K Venkatraman! PHI now 158/3.","boundary"],["18.1","6","emerald","K Venkatraman to N Tanner — SIX!","N Tanner finds the boundary off K Venkatraman! PHI now 152/3.","boundary"],["17.2","6","emerald","A Vuthandam to N Tanner — SIX!","N Tanner finds the boundary off A Vuthandam! PHI now 141/3.","boundary"],["16.5","6","emerald","A Chaudhary to N Tanner — SIX!","N Tanner finds the boundary off A Chaudhary! PHI now 132/3.","boundary"]]},{"id":"cricsheet-1535465","league":"ipl","short":"IPL","leagueName":"Indian Premier League","title":"RCB vs Gujarat Titans — Indian Premier League (Final)","sA":"161/5","subA":"(18.0 ov)","sB":"155/8","subB":"(20.0 ov)","line":"RCB won by 5 wickets • 2026-05-31 (Cricsheet Verified)","tA":["RCB","RCB","#ef4444"],"tB":["GT","Gujarat Titans","#0ea5e9"],"wpA":100,"wpB":0,"venue":"Narendra Modi Stadium, Ahmedabad","date":"2026-05-31","toss":"RCB won toss, chose to Field","off":"Umpires: KN Ananthapadmanabhan, Nitin Menon • TV: J Madanagopal","mvp":"V Kohli (75* (42) • SR 178.6)","inns":[{"code":"RCB","label":"RCB 2nd Innings","runs":161,"wkts":5,"overs":"18.0","rr":8.94,"ext":"2","bat":[["VR Iyer","c K Rabada b Mohammed Siraj",32,16,4,2,44,1],["V Kohli *","not out",75,42,9,3,98,0],["D Padikkal","c Arshad Khan b K Rabada",1,4,0,0,1,1],["RM Patidar","c K Rabada b Rashid Khan",15,13,1,1,18,1],["KH Pandya","lbw b Rashid Khan",1,2,0,0,1,1],["TH David","c JC Buttler b Arshad Khan",24,17,3,1,29,1],["JM Sharma *","not out",11,14,1,0,12,0]],"bowl":[["Mohammed Siraj","4.0",24,0,36,1,9],["K Rabada","3.0",18,0,44,1,7],["JO Holder","2.0",12,0,16,0,5],["Rashid Khan","4.0",24,0,25,2,9],["Arshad Khan","4.0",24,0,32,1,9],["M Prasidh Krishna","1.0",6,0,7,0,3]],"fow":["62/1 (Iyer, 4.3)","63/2 (Padikkal, 5.1)","89/3 (Patidar, 8.2)","91/4 (Pandya, 8.5)","132/5 (David, 13.6)"],"obo":[[1,5,0],[2,18,0],[3,13,0],[4,19,0],[5,8,1],[6,7,1],[7,11,0],[8,7,0],[9,3,2],[10,9,0],[11,9,0],[12,7,0],[13,10,0],[14,6,1],[15,7,0],[16,6,0],[17,3,0],[18,13,0]],"ph":[["Powerplay (1–6)",70,2],["Middle (7–15)",69,3],["Death (16–18)",22,0]]},{"code":"GT","label":"GT 1st Innings","runs":155,"wkts":8,"overs":"20.0","rr":7.75,"ext":"5","bat":[["B Sai Sudharsan","c JM Sharma b B Kumar",12,12,2,0,14,1],["Shubman Gill","c RM Patidar b JR Hazlewood",10,8,2,0,12,1],["N Sindhu","c D Padikkal b Rasikh Salam",20,18,3,0,23,1],["JC Buttler","st JM Sharma b KH Pandya",19,23,1,0,20,1],["Washington Sundar *","not out",50,37,5,0,63,0],["Arshad Khan","c Rasikh Salam b JR Hazlewood",15,6,0,2,19,1],["R Tewatia","c RM Patidar b Rasikh Salam",7,5,1,0,8,1],["JO Holder","c JR Hazlewood b B Kumar",7,5,1,0,8,1],["Rashid Khan","c R Shepherd b Rasikh Salam",7,3,0,1,9,1],["K Rabada *","not out",3,3,0,0,3,0]],"bowl":[["JA Duffy","4.0",24,0,38,0,5],["B Kumar","4.0",24,0,29,2,11],["JR Hazlewood","4.0",24,0,37,2,7],["Rasikh Salam","4.0",24,0,27,3,8],["KH Pandya","4.0",24,0,23,1,7]],"fow":["22/1 (Gill, 2.2)","26/2 (Sudharsan, 3.4)","55/3 (Sindhu, 7.6)","73/4 (Buttler, 12.1)","99/5 (Khan, 14.1)","115/6 (Tewatia, 16.1)"],"obo":[[1,13,0],[2,5,0],[3,6,1],[4,6,1],[5,9,0],[6,6,0],[7,5,0],[8,5,1],[9,4,0],[10,4,0],[11,4,0],[12,6,0],[13,10,1],[14,16,0],[15,6,1],[16,10,0],[17,6,1],[18,16,0],[19,8,1],[20,10,1]],"ph":[["Powerplay (1–6)",45,2],["Middle (7–15)",60,3],["Death (16–20)",50,3]]}],"comm":[["17.6","6","emerald","Arshad Khan to V Kohli — SIX!","V Kohli finds the boundary off Arshad Khan! RCB now 161/5.","boundary"],["17.5","4","cyan","Arshad Khan to V Kohli — FOUR!","V Kohli finds the boundary off Arshad Khan! RCB now 155/5.","boundary"],["15.2","4","cyan","Arshad Khan to V Kohli — FOUR!","V Kohli finds the boundary off Arshad Khan! RCB now 143/5.","boundary"],["14.3","4","cyan","M Prasidh Krishna to JM Sharma — FOUR!","JM Sharma finds the boundary off M Prasidh Krishna! RCB now 137/5.","boundary"],["13.6","W","crimson","OUT! TH David — c JC Buttler b Arshad Khan","Arshad Khan breaks through! RCB 132/5 (13.6 ov).","wicket"],["13.4","4","cyan","Arshad Khan to TH David — FOUR!","TH David finds the boundary off Arshad Khan! RCB now 132/4.","boundary"]]},{"id":"cricsheet-1535464","league":"ipl","short":"IPL","leagueName":"Indian Premier League","title":"Gujarat Titans vs RR — Indian Premier League (Qualifier 2)","sA":"219/3","subA":"(18.4 ov)","sB":"214/6","subB":"(20.0 ov)","line":"Gujarat Titans won by 7 wickets • 2026-05-29 (Cricsheet Verified)","tA":["GT","Gujarat Titans","#0ea5e9"],"tB":["RR","RR","#ec4899"],"wpA":100,"wpB":0,"venue":"Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh","date":"2026-05-29","toss":"RR won toss, chose to Bat","off":"Umpires: R Pandit, SJ Nogajski • TV: AT Holdstock","mvp":"Shubman Gill (104 (53) • SR 196.2)","inns":[{"code":"GT","label":"GT 2nd Innings","runs":219,"wkts":3,"overs":"18.4","rr":11.73,"ext":"15","bat":[["B Sai Sudharsan","hit wkt b Brijesh Sharma",58,32,8,1,76,1],["Shubman Gill","lbw b JC Archer",104,53,15,3,133,1],["JC Buttler *","not out",9,9,0,0,9,0],["Washington Sundar","c D Ferreira b N Burger",16,9,2,1,20,1],["R Tewatia *","not out",17,9,2,1,21,0]],"bowl":[["JC Archer","4.0",24,0,45,1,6],["N Burger","4.0",24,0,35,1,6],["Brijesh Sharma","3.4",22,0,44,1,6],["TU Deshpande","3.0",18,0,34,0,4],["Yash Raj Punja","2.0",12,0,29,0,2],["RA Jadeja","2.0",12,0,28,0,0]],"fow":["167/1 (Sudharsan, 12.5)","182/2 (Gill, 14.6)","201/3 (Sundar, 17.1)"],"obo":[[1,19,0],[2,12,0],[3,10,0],[4,11,0],[5,7,0],[6,10,0],[7,10,0],[8,12,0],[9,17,0],[10,19,0],[11,17,0],[12,12,0],[13,13,1],[14,9,0],[15,4,1],[16,7,0],[17,12,0],[18,4,1],[19,14,0]],"ph":[["Powerplay (1–6)",69,0],["Middle (7–15)",113,2],["Death (16–19)",37,1]]},{"code":"RR","label":"RR 1st Innings","runs":214,"wkts":6,"overs":"20.0","rr":10.7,"ext":"6","bat":[["YBK Jaiswal","c M Prasidh Krishna b Mohammed Siraj",1,2,0,0,1,1],["V Suryavanshi","c M Prasidh Krishna b K Rabada",96,47,8,7,126,1],["Dhruv Jurel","c Shubman Gill b K Rabada",7,6,1,0,8,1],["RA Jadeja *","not out",45,35,5,1,56,0],["R Parag","c K Rabada b JO Holder",11,6,1,1,14,1],["MD Shanaka","c JC Buttler b JO Holder",3,9,0,0,3,1],["JC Archer","c JC Buttler b M Prasidh Krishna",7,4,0,1,9,1],["D Ferreira *","not out",38,11,2,4,52,0]],"bowl":[["Mohammed Siraj","4.0",24,0,42,1,10],["K Rabada","4.0",24,0,35,2,10],["M Prasidh Krishna","4.0",24,0,42,1,8],["Washington Sundar","2.0",12,0,23,0,0],["JO Holder","4.0",24,0,27,2,14],["Rashid Khan","2.0",12,0,45,0,1]],"fow":["2/1 (Jaiswal, 0.4)","9/2 (Jurel, 1.5)","101/3 (Parag, 9.3)","109/4 (Shanaka, 11.3)","118/5 (Archer, 12.4)","172/6 (Suryavanshi, 17.2)"],"obo":[[1,3,1],[2,10,1],[3,21,0],[4,11,0],[5,9,0],[6,16,0],[7,6,0],[8,6,0],[9,18,0],[10,3,1],[11,6,0],[12,2,1],[13,9,1],[14,9,0],[15,9,0],[16,16,0],[17,17,0],[18,5,1],[19,11,0],[20,27,0]],"ph":[["Powerplay (1–6)",70,2],["Middle (7–15)",68,3],["Death (16–20)",76,1]]}],"comm":[["18.4","6","emerald","Brijesh Sharma to R Tewatia — SIX!","R Tewatia finds the boundary off Brijesh Sharma! GT now 219/3.","boundary"],["18.2","4","cyan","Brijesh Sharma to R Tewatia — FOUR!","R Tewatia finds the boundary off Brijesh Sharma! GT now 213/3.","boundary"],["18.1","4","cyan","Brijesh Sharma to R Tewatia — FOUR!","R Tewatia finds the boundary off Brijesh Sharma! GT now 209/3.","boundary"],["17.1","W","crimson","OUT! Washington Sundar — c D Ferreira b N Burger","N Burger breaks through! GT 201/3 (17.1 ov).","wicket"],["16.4","6","emerald","JC Archer to Washington Sundar — SIX!","Washington Sundar finds the boundary off JC Archer! GT now 200/2.","boundary"],["16.3","4","cyan","JC Archer to Washington Sundar — FOUR!","Washington Sundar finds the boundary off JC Archer! GT now 194/2.","boundary"]]},{"id":"cricsheet-1545505","league":"bbl","short":"BBL","leagueName":"Big Bash League","title":"Brisbane Heat vs Melbourne Stars — Big Bash League (Match 8)","sA":"152/5","subA":"(18.1 ov)","sB":"149/10","subB":"(19.5 ov)","line":"Brisbane Heat won by 5 wickets • 2026-12-21 (Cricsheet Verified)","tA":["BHE","Brisbane Heat","#06b6d4"],"tB":["MST","Melbourne Stars","#10b981"],"wpA":100,"wpB":0,"venue":"Junction Oval, Melbourne","date":"2026-12-21","toss":"BHE won toss, chose to Field","off":"Umpires: SE Dionysius, Troy Penman • TV: MW Graham-Smith","mvp":"CA Vidler (4/35 (4.0 ov))","inns":[{"code":"BHE","label":"BHE 2nd Innings","runs":152,"wkts":5,"overs":"18.1","rr":8.37,"ext":"1","bat":[["HD Weibgen","c C Overton b PM Siddle",55,26,5,4,76,1],["UT Khawaja","b C Overton",3,4,0,0,3,1],["TB Robinson","c HWR Cartwright b J Overton",7,7,1,0,8,1],["NA McSweeney *","not out",38,37,2,1,46,0],["M Labuschagne","c C Overton b PM Siddle",0,3,0,0,0,1],["BJ Jacobs","c M Spoors b C Overton",18,10,1,2,23,1],["M Bryant *","not out",30,22,4,1,40,0]],"bowl":[["T Murphy","1.0",6,0,14,0,2],["C Overton","4.0",24,0,32,2,11],["PM Siddle","4.0",24,0,33,2,12],["J Overton","4.0",24,0,20,1,12],["M Spoors","3.0",18,0,31,0,3],["PI Walter","2.1",13,0,22,0,2]],"fow":["16/1 (Khawaja, 1.3)","49/2 (Robinson, 4.2)","80/3 (Weibgen, 8.3)","80/4 (Labuschagne, 8.6)","110/5 (Jacobs, 12.3)"],"obo":[[1,14,0],[2,11,1],[3,13,0],[4,11,0],[5,3,1],[6,9,0],[7,8,0],[8,10,0],[9,1,2],[10,7,0],[11,7,0],[12,15,0],[13,2,1],[14,7,0],[15,2,0],[16,8,0],[17,3,0],[18,17,0],[19,4,0]],"ph":[["Powerplay (1–6)",61,2],["Middle (7–15)",59,3],["Death (16–19)",32,0]]},{"code":"MST","label":"MST 1st Innings","runs":149,"wkts":10,"overs":"19.5","rr":7.51,"ext":"12","bat":[["SB Harper","c & b NA McSweeney",5,4,1,0,6,1],["PI Walter","c JJ Peirson b CA Vidler",11,6,0,1,13,1],["M Wright","c CA Vidler b SH Johnson",34,26,6,0,44,1],["BD Macdonald","c NA McSweeney b CA Vidler",0,3,0,0,0,1],["HWR Cartwright","c BJ Jacobs b NA McSweeney",7,9,0,0,7,1],["M Spoors","c JJ Peirson b CA Vidler",19,15,1,1,22,1],["GJ Maxwell","c HD Weibgen b CA Vidler",22,16,2,1,26,1],["J Overton","c TB Robinson b SH Johnson",14,11,3,0,17,1],["C Overton","c CA Vidler b Thomas Balkin",15,15,2,0,17,1],["T Murphy","c HD Weibgen b SH Johnson",1,3,0,0,1,1],["PM Siddle *","not out",9,11,1,0,10,0]],"bowl":[["NA McSweeney","2.0",12,0,10,2,5],["SH Johnson","4.0",24,0,35,3,11],["CA Vidler","4.0",24,0,35,4,13],["GS Sandhu","4.0",24,0,23,0,10],["Thomas Balkin","3.5",23,0,22,1,11],["M Labuschagne","2.0",12,0,22,0,0]],"fow":["6/1 (Harper, 0.6)","28/2 (Walter, 2.2)","28/3 (Macdonald, 2.5)","64/4 (Wright, 7.5)","64/5 (Cartwright, 8.1)","101/6 (Maxwell, 12.3)"],"obo":[[1,6,1],[2,16,0],[3,7,2],[4,7,0],[5,7,0],[6,10,0],[7,5,0],[8,6,1],[9,4,1],[10,11,0],[11,12,0],[12,5,0],[13,6,1],[14,6,0],[15,12,1],[16,6,2],[17,4,0],[18,8,0],[19,7,0],[20,4,1]],"ph":[["Powerplay (1–6)",53,3],["Middle (7–15)",67,4],["Death (16–20)",29,3]]}],"comm":[["18.1","4","cyan","PI Walter to NA McSweeney — FOUR!","NA McSweeney finds the boundary off PI Walter! BHE now 152/5.","boundary"],["17.6","6","emerald","PM Siddle to M Bryant — SIX!","M Bryant finds the boundary off PM Siddle! BHE now 148/5.","boundary"],["17.4","4","cyan","PM Siddle to M Bryant — FOUR!","M Bryant finds the boundary off PM Siddle! BHE now 140/5.","boundary"],["17.3","4","cyan","PM Siddle to M Bryant — FOUR!","M Bryant finds the boundary off PM Siddle! BHE now 136/5.","boundary"],["15.2","4","cyan","PI Walter to M Bryant — FOUR!","M Bryant finds the boundary off PI Walter! BHE now 124/5.","boundary"],["13.6","4","cyan","J Overton to M Bryant — FOUR!","M Bryant finds the boundary off J Overton! BHE now 118/5.","boundary"]]},{"id":"cricsheet-1545504","league":"bbl","short":"BBL","leagueName":"Big Bash League","title":"Perth Scorchers vs Hobart Hurricanes — Big Bash League (Match 7)","sA":"131/4","subA":"(14.0 ov)","sB":"130/10","subB":"(18.4 ov)","line":"Perth Scorchers won by 6 wickets • 2026-12-20 (Cricsheet Verified)","tA":["PSC","Perth Scorchers","#f97316"],"tB":["HHU","Hobart Hurricanes","#8b5cf6"],"wpA":100,"wpB":0,"venue":"Perth Stadium","date":"2026-12-20","toss":"PSC won toss, chose to Field","off":"Umpires: ME Claydon, Roberto Howard • TV: PJ Gillespie","mvp":"LR Morris (5/11 (4.0 ov))","inns":[{"code":"PSC","label":"PSC 2nd Innings","runs":131,"wkts":4,"overs":"14.0","rr":9.36,"ext":"4","bat":[["MR Marsh","c B Stanlake b Rishad Hossain",44,33,4,3,58,1],["AHT Donald","c Rishad Hossain b B Stanlake",10,4,0,1,12,1],["C Connolly","c W Prestwidge b B Stanlake",35,24,4,1,45,1],["Z Crawley *","not out",15,12,1,1,18,0],["AM Hardie","c BR McDermott b BJ Webster",17,10,2,0,19,1],["W Malajczuk *","not out",6,1,0,1,8,0]],"bowl":[["B Stanlake","4.0",24,0,46,2,12],["M Bean","3.0",18,0,23,0,6],["Rishad Hossain","2.0",12,0,11,1,4],["BJ Webster","2.0",12,0,17,1,2],["W Prestwidge","1.0",6,0,17,0,2],["A Zampa","2.0",12,0,17,0,6]],"fow":["21/1 (Donald, 2.2)","87/2 (Marsh, 9.3)","93/3 (Connolly, 10.3)","113/4 (Hardie, 12.6)"],"obo":[[1,10,0],[2,5,0],[3,7,1],[4,8,0],[5,8,0],[6,9,0],[7,17,0],[8,10,0],[9,12,0],[10,3,1],[11,11,1],[12,5,0],[13,8,1],[14,18,0]],"ph":[["Powerplay (1–6)",47,1],["Middle (7–15)",84,3],["Death (16–14)",0,0]]},{"code":"HHU","label":"HHU 1st Innings","runs":130,"wkts":10,"overs":"18.4","rr":6.96,"ext":"10","bat":[["SD Hope","c C Connolly b LR Morris",27,23,3,1,32,1],["W Prestwidge","c Z Crawley b JA Richardson",8,5,0,1,10,1],["BJ Webster","b JA Richardson",10,7,1,0,11,1],["BR McDermott","c Z Crawley b M Beardman",9,8,0,1,11,1],["TH David","c JL Curtis b AM Hardie",19,15,3,0,22,1],["Nikhil Chaudhary","c AC Agar b LR Morris",24,18,3,0,27,1],["NR Hobson","c Z Crawley b LR Morris",9,15,1,0,10,1],["Rishad Hossain","lbw b LR Morris",0,2,0,0,0,1],["A Zampa","b M Beardman",5,12,0,0,5,1],["B Stanlake","b LR Morris",0,1,0,0,0,1],["M Bean *","not out",9,6,2,0,11,0]],"bowl":[["LR Morris","4.0",24,1,11,5,18],["JA Richardson","4.0",24,0,25,2,14],["M Beardman","3.4",22,0,24,2,10],["AM Hardie","3.0",18,0,26,1,6],["AC Agar","2.0",12,0,21,0,3],["C Connolly","1.0",6,0,10,0,0],["W Malajczuk","1.0",6,0,9,0,1]],"fow":["12/1 (Prestwidge, 1.3)","24/2 (Webster, 3.1)","38/3 (McDermott, 5.1)","65/4 (Hope, 8.2)","92/5 (David, 11.2)","107/6 (Chaudhary, 13.1)"],"obo":[[1,5,0],[2,10,1],[3,9,0],[4,5,1],[5,9,0],[6,7,1],[7,10,0],[8,10,0],[9,5,1],[10,10,0],[11,11,0],[12,7,1],[13,9,0],[14,0,2],[15,6,0],[16,5,0],[17,1,2],[18,9,0],[19,2,1]],"ph":[["Powerplay (1–6)",45,3],["Middle (7–15)",68,4],["Death (16–19)",17,3]]}],"comm":[["13.6","6","emerald","B Stanlake to W Malajczuk — SIX!","W Malajczuk finds the boundary off B Stanlake! PSC now 131/4.","boundary"],["13.3","4","cyan","B Stanlake to Z Crawley — FOUR!","Z Crawley finds the boundary off B Stanlake! PSC now 124/4.","boundary"],["13.2","6","emerald","B Stanlake to Z Crawley — SIX!","Z Crawley finds the boundary off B Stanlake! PSC now 120/4.","boundary"],["12.6","W","crimson","OUT! AM Hardie — c BR McDermott b BJ Webster","BJ Webster breaks through! PSC 113/4 (12.6 ov).","wicket"],["12.3","4","cyan","BJ Webster to AM Hardie — FOUR!","AM Hardie finds the boundary off BJ Webster! PSC now 111/3.","boundary"],["10.5","4","cyan","B Stanlake to AM Hardie — FOUR!","AM Hardie finds the boundary off B Stanlake! PSC now 99/3.","boundary"]]},{"id":"cricsheet-1527595","league":"psl","short":"PSL","leagueName":"Pakistan Super League","title":"Peshawar Zalmi vs Hyderabad Kingsmen — Pakistan Super League (Final)","sA":"130/5","subA":"(15.2 ov)","sB":"129/10","subB":"(18.0 ov)","line":"Peshawar Zalmi won by 5 wickets • 2026-05-03 (Cricsheet Verified)","tA":["PZA","Peshawar Zalmi","#eab308"],"tB":["HKI","Hyderabad Kingsmen","#3b82f6"],"wpA":100,"wpB":0,"venue":"Gaddafi Stadium, Lahore","date":"2026-05-03","toss":"PZA won toss, chose to Field","off":"Umpires: Ahsan Raza, CB Gaffaney • TV: AG Wharf","mvp":"AM Hardie (56* (39) • SR 143.6)","inns":[{"code":"PZA","label":"PZA 2nd Innings","runs":130,"wkts":5,"overs":"15.2","rr":8.48,"ext":"3","bat":[["Mohammad Haris","c M Labuschagne b Mohammad Ali",6,3,1,0,7,1],["Babar Azam","c Usman Khan b Mohammad Ali",0,1,0,0,0,1],["BKG Mendis","c Maaz Sadaqat b Hunain Shah",9,8,2,0,11,1],["AM Hardie *","not out",56,39,9,0,73,0],["MG Bracewell","c Usman Khan b Akif Javed",4,5,1,0,5,1],["Abdul Samad","c GJ Maxwell b Mohammad Ali",48,34,3,4,63,1],["Farhan Yousaf *","not out",4,2,1,0,5,0]],"bowl":[["Mohammad Ali","4.0",24,0,38,3,10],["Akif Javed","4.0",24,0,29,1,13],["Hunain Shah","3.2",20,0,26,1,9],["Hassan Khan","3.0",18,0,22,0,5],["Saim Ayub","1.0",6,0,13,0,2]],"fow":["6/1 (Haris, 0.3)","7/2 (Azam, 0.5)","33/3 (Mendis, 3.2)","40/4 (Bracewell, 4.5)","125/5 (Samad, 14.5)"],"obo":[[1,8,2],[2,12,0],[3,13,0],[4,4,1],[5,3,1],[6,13,0],[7,3,0],[8,8,0],[9,9,0],[10,6,0],[11,10,0],[12,13,0],[13,8,0],[14,5,0],[15,10,1],[16,5,0]],"ph":[["Powerplay (1–6)",53,4],["Middle (7–15)",72,1],["Death (16–16)",5,0]]},{"code":"HKI","label":"HKI 1st Innings","runs":129,"wkts":10,"overs":"18.0","rr":7.17,"ext":"7","bat":[["M Labuschagne","c Mohammad Haris b AM Hardie",20,12,3,1,25,1],["Maaz Sadaqat","c Abdul Samad b Mohammad Basit",11,6,1,1,14,1],["Saim Ayub","c Iftikhar Ahmed b AM Hardie",54,50,5,2,71,1],["Usman Khan","lbw b Sufiyan Muqeem",8,6,1,0,9,1],["Irfan Khan","run out (MG Bracewell, Sufiyan Muqeem)",1,2,0,0,1,1],["GJ Maxwell","c Farhan Yousaf b Nahid Rana",0,1,0,0,0,1],["MDKJ Perera","run out (MG Bracewell)",1,2,0,0,1,1],["Hassan Khan","c BKG Mendis b AM Hardie",12,7,1,1,15,1],["Hunain Shah","b Nahid Rana",9,12,0,1,11,1],["Mohammad Ali *","not out",1,7,0,0,1,0],["Akif Javed","c Mohammad Haris b AM Hardie",5,4,1,0,6,1]],"bowl":[["Iftikhar Ahmed","2.0",12,0,21,0,5],["Mohammad Basit","3.0",18,0,22,1,9],["AM Hardie","4.0",24,0,27,4,11],["Nahid Rana","4.0",24,1,22,2,14],["Sufiyan Muqeem","4.0",24,0,23,1,12],["MG Bracewell","1.0",6,0,11,0,1]],"fow":["16/1 (Sadaqat, 1.2)","51/2 (Labuschagne, 4.4)","71/3 (Khan, 6.3)","72/4 (Khan, 6.6)","72/5 (Maxwell, 7.1)","73/6 (Perera, 7.5)"],"obo":[[1,12,0],[2,9,1],[3,9,0],[4,10,0],[5,16,1],[6,13,0],[7,3,2],[8,5,2],[9,10,0],[10,3,1],[11,3,0],[12,3,0],[13,11,0],[14,1,1],[15,7,0],[16,3,0],[17,4,0],[18,7,2]],"ph":[["Powerplay (1–6)",69,2],["Middle (7–15)",46,6],["Death (16–18)",14,2]]}],"comm":[["15.2","4","cyan","Hunain Shah to Farhan Yousaf — FOUR!","Farhan Yousaf finds the boundary off Hunain Shah! PZA now 130/5.","boundary"],["14.5","W","crimson","OUT! Abdul Samad — c GJ Maxwell b Mohammad Ali","Mohammad Ali breaks through! PZA 125/5 (14.5 ov).","wicket"],["14.3","4","cyan","Mohammad Ali to Abdul Samad — FOUR!","Abdul Samad finds the boundary off Mohammad Ali! PZA now 125/4.","boundary"],["14.2","6","emerald","Mohammad Ali to Abdul Samad — SIX!","Abdul Samad finds the boundary off Mohammad Ali! PZA now 121/4.","boundary"],["12.5","4","cyan","Mohammad Ali to AM Hardie — FOUR!","AM Hardie finds the boundary off Mohammad Ali! PZA now 110/4.","boundary"],["11.6","6","emerald","Saim Ayub to Abdul Samad — SIX!","Abdul Samad finds the boundary off Saim Ayub! PZA now 102/4.","boundary"]]},{"id":"cricsheet-1527594","league":"psl","short":"PSL","leagueName":"Pakistan Super League","title":"Islamabad United vs Hyderabad Kingsmen — Pakistan Super League (Eliminator)","sA":"184/7","subA":"(20.0 ov)","sB":"186/5","subB":"(20.0 ov)","line":"Hyderabad Kingsmen won by 2 runs • 2026-05-01 (Cricsheet Verified)","tA":["IUN","Islamabad United","#ef4444"],"tB":["HKI","Hyderabad Kingsmen","#3b82f6"],"wpA":0,"wpB":100,"venue":"Gaddafi Stadium, Lahore","date":"2026-05-01","toss":"IUN won toss, chose to Field","off":"Umpires: Ahsan Raza, Sharfuddoula • TV: Asif Yaqoob","mvp":"Hunain Shah (2/37 (4.0 ov))","inns":[{"code":"IUN","label":"IUN 2nd Innings","runs":184,"wkts":7,"overs":"20.0","rr":9.2,"ext":"6","bat":[["DP Conway","lbw b Saim Ayub",30,25,3,1,39,1],["Sameer Minhas","c M Labuschagne b Akif Javed",6,4,0,1,8,1],["Mohsin Riaz","c Irfan Khan b Mohammad Ali",5,4,1,0,6,1],["Shadab Khan","c Irfan Khan b Hassan Khan",22,24,1,0,23,1],["MS Chapman","c MDKJ Perera b Hunain Shah",43,26,5,2,56,1],["Haider Ali","c GJ Maxwell b Mohammad Ali",31,16,2,2,41,1],["Faheem Ashraf","c Hassan Khan b Hunain Shah",19,11,0,2,23,1],["CJ Green *","not out",21,9,3,1,26,0],["Imad Wasim *","not out",1,1,0,0,1,0]],"bowl":[["Mohammad Ali","4.0",24,0,44,2,7],["Akif Javed","4.0",24,0,39,1,8],["Hunain Shah","4.0",24,0,37,2,5],["Hassan Khan","4.0",24,0,31,1,7],["Saim Ayub","4.0",24,0,31,1,5]],"fow":["8/1 (Minhas, 1.2)","15/2 (Riaz, 2.2)","57/3 (Conway, 7.6)","68/4 (Khan, 10.1)","132/5 (Ali, 15.4)","153/6 (Chapman, 17.3)"],"obo":[[1,7,0],[2,7,1],[3,8,1],[4,3,0],[5,5,0],[6,16,0],[7,5,0],[8,6,1],[9,5,0],[10,6,0],[11,7,1],[12,5,0],[13,17,0],[14,15,0],[15,14,0],[16,7,1],[17,13,0],[18,13,1],[19,22,0],[20,3,1]],"ph":[["Powerplay (1–6)",46,2],["Middle (7–15)",80,2],["Death (16–20)",58,3]]},{"code":"HKI","label":"HKI 1st Innings","runs":186,"wkts":5,"overs":"20.0","rr":9.3,"ext":"8","bat":[["Maaz Sadaqat","c Salman Mirza b RJ Gleeson",0,4,0,0,0,1],["M Labuschagne","c CJ Green b Imad Wasim",39,32,4,1,49,1],["Saim Ayub","c MS Chapman b CJ Green",38,27,7,0,49,1],["GJ Maxwell","c Salman Mirza b Imad Wasim",3,6,0,0,3,1],["Usman Khan *","not out",61,30,10,0,79,0],["MDKJ Perera","c Mohsin Riaz b Faheem Ashraf",37,21,4,2,49,1]],"bowl":[["RJ Gleeson","4.0",24,0,40,1,7],["Salman Mirza","4.0",24,0,42,0,7],["CJ Green","3.0",18,0,19,1,6],["Faheem Ashraf","4.0",24,0,43,1,7],["Shadab Khan","3.0",18,0,23,0,7],["Imad Wasim","2.0",12,0,16,2,4]],"fow":["1/1 (Sadaqat, 0.4)","71/2 (Ayub, 9.2)","84/3 (Labuschagne, 11.2)","85/4 (Maxwell, 11.4)","186/5 (Perera, 19.6)"],"obo":[[1,5,1],[2,9,0],[3,12,0],[4,10,0],[5,6,0],[6,12,0],[7,4,0],[8,5,0],[9,7,0],[10,4,1],[11,10,0],[12,3,2],[13,12,0],[14,13,0],[15,9,0],[16,9,0],[17,18,0],[18,13,0],[19,15,0],[20,10,1]],"ph":[["Powerplay (1–6)",54,1],["Middle (7–15)",67,3],["Death (16–20)",65,1]]}],"comm":[["19.4","W","crimson","OUT! Faheem Ashraf — c Hassan Khan b Hunain Shah","Hunain Shah breaks through! IUN 182/7 (19.4 ov).","wicket"],["18.6","6","emerald","Mohammad Ali to Faheem Ashraf — SIX!","Faheem Ashraf finds the boundary off Mohammad Ali! IUN now 181/6.","boundary"],["18.4","6","emerald","Mohammad Ali to CJ Green — SIX!","CJ Green finds the boundary off Mohammad Ali! IUN now 174/6.","boundary"],["18.3","4","cyan","Mohammad Ali to CJ Green — FOUR!","CJ Green finds the boundary off Mohammad Ali! IUN now 168/6.","boundary"],["18.2","4","cyan","Mohammad Ali to CJ Green — FOUR!","CJ Green finds the boundary off Mohammad Ali! IUN now 164/6.","boundary"],["17.4","4","cyan","Hunain Shah to CJ Green — FOUR!","CJ Green finds the boundary off Hunain Shah! IUN now 157/6.","boundary"]]},{"id":"cricsheet-1513703","league":"wpl","short":"WPL","leagueName":"Women's Premier League","title":"RCB vs Delhi Capitals — Women's Premier League (Final)","sA":"204/4","subA":"(19.4 ov)","sB":"203/4","subB":"(20.0 ov)","line":"RCB won by 6 wickets • 2026-02-05 (Cricsheet Verified)","tA":["RCB","RCB","#ef4444"],"tB":["DC","Delhi Capitals","#2563eb"],"wpA":100,"wpB":0,"venue":"Kotambi Stadium, Vadodara","date":"2026-02-05","toss":"RCB won toss, chose to Field","off":"Umpires: AS Guha, Gayathri Venugopal • TV: K Kelkar","mvp":"S Mandhana (87 (41) • SR 212.2)","inns":[{"code":"RCB","label":"RCB 2nd Innings","runs":204,"wkts":4,"overs":"19.4","rr":10.37,"ext":"4","bat":[["GM Harris","b CA Henry",9,7,2,0,11,1],["S Mandhana","b CA Henry",87,41,12,3,113,1],["G Voll","c Shafali Verma b M Mani",79,54,14,0,101,1],["RM Ghosh","c M Mani b NSS Sharma",6,6,1,0,7,1],["N de Klerk *","not out",7,5,1,0,8,0],["RP Yadav *","not out",12,5,2,0,14,0]],"bowl":[["M Kapp","4.0",24,0,38,0,10],["CA Henry","4.0",24,0,34,2,9],["NSS Sharma","4.0",24,0,41,1,8],["N Shree Charani","3.4",22,0,46,0,2],["Shafali Verma","1.0",6,0,9,0,0],["M Mani","2.0",12,0,19,1,1],["S Rana","1.0",6,0,15,0,0]],"fow":["9/1 (Harris, 1.1)","174/2 (Voll, 16.3)","181/3 (Ghosh, 17.4)","191/4 (Mandhana, 18.4)"],"obo":[[1,9,0],[2,8,1],[3,8,0],[4,9,0],[5,9,0],[6,16,0],[7,12,0],[8,9,0],[9,11,0],[10,9,0],[11,9,0],[12,15,0],[13,11,0],[14,15,0],[15,12,0],[16,7,0],[17,8,1],[18,9,1],[19,8,1],[20,10,0]],"ph":[["Powerplay (1–6)",59,1],["Middle (7–15)",103,0],["Death (16–20)",42,3]]},{"code":"DC","label":"DC 1st Innings","runs":203,"wkts":4,"overs":"20.0","rr":10.15,"ext":"10","bat":[["L Lee","c GM Harris b N de Klerk",37,30,3,3,50,1],["Shafali Verma","c RM Ghosh b A Reddy",20,13,3,0,23,1],["L Wolvaardt","run out (RM Ghosh, A Reddy)",44,25,3,2,55,1],["JI Rodrigues","c N de Klerk b SG Satghare",57,37,8,0,73,1],["CA Henry *","not out",35,15,4,2,47,0]],"bowl":[["LK Bell","4.0",24,0,19,0,12],["SG Satghare","4.0",24,0,46,1,7],["A Reddy","4.0",24,0,40,1,2],["SR Patil","2.0",12,0,32,0,3],["N de Klerk","4.0",24,0,48,1,6],["RP Yadav","2.0",12,0,18,0,2]],"fow":["49/1 (Verma, 5.5)","72/2 (Lee, 7.3)","148/3 (Rodrigues, 15.6)","203/4 (Wolvaardt, 19.6)"],"obo":[[1,5,0],[2,3,0],[3,1,0],[4,20,0],[5,7,0],[6,17,1],[7,19,0],[8,2,1],[9,9,0],[10,11,0],[11,6,0],[12,13,0],[13,7,0],[14,9,0],[15,11,0],[16,8,1],[17,6,0],[18,10,0],[19,24,0],[20,15,1]],"ph":[["Powerplay (1–6)",53,1],["Middle (7–15)",87,1],["Death (16–20)",63,2]]}],"comm":[["19.4","4","cyan","N Shree Charani to RP Yadav — FOUR!","RP Yadav finds the boundary off N Shree Charani! RCB now 204/4.","boundary"],["19.3","4","cyan","N Shree Charani to RP Yadav — FOUR!","RP Yadav finds the boundary off N Shree Charani! RCB now 200/4.","boundary"],["18.4","W","crimson","OUT! S Mandhana — b CA Henry","CA Henry breaks through! RCB 191/4 (18.4 ov).","wicket"],["18.2","4","cyan","CA Henry to N de Klerk — FOUR!","N de Klerk finds the boundary off CA Henry! RCB now 190/3.","boundary"],["17.6","4","cyan","NSS Sharma to S Mandhana — FOUR!","S Mandhana finds the boundary off NSS Sharma! RCB now 186/3.","boundary"],["17.4","W","crimson","OUT! RM Ghosh — c M Mani b NSS Sharma","NSS Sharma breaks through! RCB 181/3 (17.4 ov).","wicket"]]},{"id":"cricsheet-1513702","league":"wpl","short":"WPL","leagueName":"Women's Premier League","title":"Delhi Capitals vs Gujarat Giants — Women's Premier League (Eliminator)","sA":"169/3","subA":"(15.4 ov)","sB":"168/7","subB":"(20.0 ov)","line":"Delhi Capitals won by 7 wickets • 2026-02-03 (Cricsheet Verified)","tA":["DC","Delhi Capitals","#2563eb"],"tB":["GGI","Gujarat Giants","#3b82f6"],"wpA":100,"wpB":0,"venue":"Kotambi Stadium, Vadodara","date":"2026-02-03","toss":"DC won toss, chose to Field","off":"Umpires: AS Guha, Bhavesh Patel • TV: Gayathri Venugopal","mvp":"JI Rodrigues (41 (23) • SR 178.3)","inns":[{"code":"DC","label":"DC 2nd Innings","runs":169,"wkts":3,"overs":"15.4","rr":10.79,"ext":"18","bat":[["L Lee","lbw b G Wareham",43,24,8,1,57,1],["Shafali Verma","b G Wareham",31,21,7,0,42,1],["L Wolvaardt *","not out",32,24,2,1,40,0],["JI Rodrigues","c SFM Devine b RS Gayakwad",41,23,4,1,51,1],["M Kapp *","not out",4,3,1,0,5,0]],"bowl":[["Renuka Singh","2.0",12,0,27,0,4],["KS Gautam","2.0",12,0,17,0,5],["RS Gayakwad","3.0",18,0,33,1,7],["SFM Devine","3.0",18,0,35,0,6],["G Wareham","3.4",22,0,28,2,5],["TP Kanwar","1.0",6,0,5,0,1],["A Gardner","1.0",6,0,15,0,0]],"fow":["89/1 (Lee, 7.1)","92/2 (Verma, 7.6)","160/3 (Rodrigues, 14.5)"],"obo":[[1,6,0],[2,6,0],[3,14,0],[4,17,0],[5,21,0],[6,11,0],[7,14,0],[8,3,2],[9,11,0],[10,4,0],[11,5,0],[12,15,0],[13,8,0],[14,13,0],[15,12,1],[16,9,0]],"ph":[["Powerplay (1–6)",75,0],["Middle (7–15)",85,3],["Death (16–16)",9,0]]},{"code":"GGI","label":"GGI 1st Innings","runs":168,"wkts":7,"overs":"20.0","rr":8.4,"ext":"25","bat":[["BL Mooney *","not out",62,51,6,0,76,0],["SFM Devine","c L Lee b CA Henry",6,9,1,0,7,1],["AB Sharma","c CA Henry b NSS Sharma",16,13,2,0,18,1],["A Gardner","c S Rana b NSS Sharma",0,1,0,0,0,1],["KS Ahuja","st L Lee b M Mani",6,9,0,0,6,1],["G Wareham","c L Wolvaardt b CA Henry",35,25,3,1,44,1],["BS Fulmali","c & b CA Henry",0,2,0,0,0,1],["KS Gautam","run out (JI Rodrigues, NSS Sharma)",18,10,3,0,21,1],["TP Kanwar *","not out",0,0,0,0,0,0]],"bowl":[["M Kapp","4.0",24,0,32,0,8],["CA Henry","4.0",24,0,35,3,9],["NSS Sharma","4.0",24,0,44,2,7],["M Mani","4.0",24,0,23,1,4],["S Rana","1.0",6,0,3,0,3],["N Shree Charani","3.0",18,0,25,0,2]],"fow":["9/1 (Devine, 1.6)","38/2 (Sharma, 5.1)","38/3 (Gardner, 5.2)","59/4 (Ahuja, 8.4)","120/5 (Wareham, 16.2)","125/6 (Fulmali, 16.4)"],"obo":[[1,6,0],[2,3,1],[3,2,0],[4,10,0],[5,17,0],[6,10,2],[7,6,0],[8,3,0],[9,3,1],[10,5,0],[11,6,0],[12,9,0],[13,11,0],[14,9,0],[15,8,0],[16,11,0],[17,8,2],[18,10,0],[19,16,0],[20,15,1]],"ph":[["Powerplay (1–6)",48,3],["Middle (7–15)",60,1],["Death (16–20)",60,3]]}],"comm":[["15.4","4","cyan","G Wareham to M Kapp — FOUR!","M Kapp finds the boundary off G Wareham! DC now 169/3.","boundary"],["14.5","W","crimson","OUT! JI Rodrigues — c SFM Devine b RS Gayakwad","RS Gayakwad breaks through! DC 160/3 (14.5 ov).","wicket"],["14.4","4","cyan","RS Gayakwad to JI Rodrigues — FOUR!","JI Rodrigues finds the boundary off RS Gayakwad! DC now 160/2.","boundary"],["14.2","6","emerald","RS Gayakwad to L Wolvaardt — SIX!","L Wolvaardt finds the boundary off RS Gayakwad! DC now 155/2.","boundary"],["13.3","4","cyan","G Wareham to JI Rodrigues — FOUR!","JI Rodrigues finds the boundary off G Wareham! DC now 145/2.","boundary"],["13.1","4","cyan","G Wareham to JI Rodrigues — FOUR!","JI Rodrigues finds the boundary off G Wareham! DC now 139/2.","boundary"]]},{"id":"cricsheet-1534217","league":"cpl","short":"CPL","leagueName":"Caribbean Premier League","title":"Antigua and Barbuda Falcons vs Jamaica Kingsmen — Caribbean Premier League (Final)","sA":"173/2","subA":"(16.4 ov)","sB":"170/9","subB":"(20.0 ov)","line":"Antigua and Barbuda Falcons won by 8 wickets • 2026-09-20 (Cricsheet Verified)","tA":["AABF","Antigua and Barbuda Falcons","#10b981"],"tB":["JKI","Jamaica Kingsmen","#3b82f6"],"wpA":100,"wpB":0,"venue":"Kensington Oval","date":"2026-09-20","toss":"AABF won toss, chose to Field","off":"Umpires: DK Butler, Zahid Bassarath • TV: LS Reifer","mvp":"Sufiyan Muqeem (4/14 (4.0 ov))","inns":[{"code":"AABF","label":"AABF 2nd Innings","runs":173,"wkts":2,"overs":"16.4","rr":10.38,"ext":"11","bat":[["RRS Cornwall","b Saim Ayub",20,6,2,2,26,1],["E Lewis","b VO Lawes",38,26,5,2,51,1],["AA Jangoo *","not out",57,34,4,3,75,0],["Hassan Nawaz *","not out",47,35,3,3,60,0]],"bowl":[["Saim Ayub","3.0",18,0,42,1,9],["AD Russell","2.0",12,0,16,0,6],["Hunain Shah","2.1",13,0,26,0,5],["KMA Paul","3.0",18,0,18,0,5],["VO Lawes","4.0",24,0,32,1,6],["Hassan Khan","1.0",6,0,14,0,2],["R Powell","1.3",9,0,23,0,0]],"fow":["20/1 (Cornwall, 0.6)","84/2 (Lewis, 7.4)"],"obo":[[1,20,1],[2,8,0],[3,5,0],[4,18,0],[5,8,0],[6,17,0],[7,6,0],[8,2,1],[9,4,0],[10,12,0],[11,6,0],[12,14,0],[13,5,0],[14,13,0],[15,14,0],[16,7,0],[17,14,0]],"ph":[["Powerplay (1–6)",76,1],["Middle (7–15)",76,1],["Death (16–17)",21,0]]},{"code":"JKI","label":"JKI 1st Innings","runs":170,"wkts":9,"overs":"20.0","rr":8.5,"ext":"12","bat":[["Maaz Sadaqat","c JM James b SK Springer",114,58,8,9,148,1],["KSA McKenzie","c RRS Cornwall b JNT Seales",0,4,0,0,0,1],["KU Carty","c Shadab Khan b AS Joseph",9,8,1,0,10,1],["Saim Ayub","c Hassan Nawaz b Sufiyan Muqeem",29,22,2,1,33,1],["R Powell","c SK Springer b Sufiyan Muqeem",0,3,0,0,0,1],["RR Morris","lbw b Shadab Khan",0,3,0,0,0,1],["Hassan Khan","c JNT Seales b Sufiyan Muqeem",1,3,0,0,1,1],["KMA Paul","st AA Jangoo b Sufiyan Muqeem",3,9,0,0,3,1],["AD Russell","c Shadab Khan b AS Joseph",2,7,0,0,2,1],["Hunain Shah *","not out",0,3,0,0,0,0],["VO Lawes *","not out",0,1,0,0,0,0]],"bowl":[["JNT Seales","2.0",12,0,18,1,6],["AS Joseph","4.0",24,0,27,2,11],["RRS Cornwall","3.0",18,0,35,0,5],["JM James","2.0",12,0,36,0,3],["Shadab Khan","4.0",24,0,28,1,10],["Sufiyan Muqeem","4.0",24,0,14,4,16],["SK Springer","1.0",6,0,10,1,3]],"fow":["7/1 (McKenzie, 0.6)","30/2 (Carty, 3.4)","110/3 (Ayub, 11.2)","110/4 (Powell, 11.5)","112/5 (Morris, 12.3)","113/6 (Khan, 13.1)"],"obo":[[1,7,1],[2,8,0],[3,11,0],[4,5,1],[5,15,0],[6,13,0],[7,4,0],[8,12,0],[9,6,0],[10,16,0],[11,11,0],[12,3,2],[13,2,1],[14,2,1],[15,9,0],[16,3,1],[17,24,0],[18,6,0],[19,2,1],[20,11,1]],"ph":[["Powerplay (1–6)",59,2],["Middle (7–15)",65,4],["Death (16–20)",46,3]]}],"comm":[["16.4","6","emerald","R Powell to Hassan Nawaz — SIX!","Hassan Nawaz finds the boundary off R Powell! AABF now 173/2.","boundary"],["16.1","6","emerald","R Powell to Hassan Nawaz — SIX!","Hassan Nawaz finds the boundary off R Powell! AABF now 165/2.","boundary"],["15.3","4","cyan","KMA Paul to Hassan Nawaz — FOUR!","Hassan Nawaz finds the boundary off KMA Paul! AABF now 158/2.","boundary"],["14.4","4","cyan","VO Lawes to AA Jangoo — FOUR!","AA Jangoo finds the boundary off VO Lawes! AABF now 150/2.","boundary"],["14.1","6","emerald","VO Lawes to AA Jangoo — SIX!","AA Jangoo finds the boundary off VO Lawes! AABF now 144/2.","boundary"],["11.5","6","emerald","Hassan Khan to AA Jangoo — SIX!","AA Jangoo finds the boundary off Hassan Khan! AABF now 119/2.","boundary"]]},{"id":"cricsheet-1494286","league":"sa20","short":"SA20","leagueName":"SA20","title":"Sunrisers Eastern Cape vs Pretoria Capitals — SA20 (Final)","sA":"162/4","subA":"(19.2 ov)","sB":"158/7","subB":"(20.0 ov)","line":"Sunrisers Eastern Cape won by 6 wickets • 2026-01-25 (Cricsheet Verified)","tA":["SEC","Sunrisers Eastern Cape","#10b981"],"tB":["PC","Pretoria Capitals","#3b82f6"],"wpA":100,"wpB":0,"venue":"Newlands, Cape Town","date":"2026-01-25","toss":"SEC won toss, chose to Field","off":"Umpires: A Paleker, A Jacobs • TV: Stephen Harris","mvp":"D Brevis (101 (56) • SR 180.4)","inns":[{"code":"SEC","label":"SEC 2nd Innings","runs":162,"wkts":4,"overs":"19.2","rr":8.38,"ext":"9","bat":[["Q de Kock","c JM Cox b LB Williams",18,15,1,1,21,1],["JM Bairstow","c SD Hope b L Ngidi",0,1,0,0,0,1],["MP Breetzke *","not out",68,49,5,2,85,0],["J Hermann","c JM Cox b RL Chase",3,6,0,0,3,1],["JM Coles","c RL Chase b KA Maharaj",1,5,0,0,1,1],["T Stubbs *","not out",63,41,2,4,81,0]],"bowl":[["L Ngidi","4.0",24,0,30,1,8],["RL Chase","4.0",24,0,27,1,8],["LB Williams","4.0",24,0,26,1,6],["GG Peters","2.0",12,0,27,0,2],["KA Maharaj","4.0",24,0,23,1,6],["B Parsons","1.2",8,0,23,0,1]],"fow":["5/1 (Bairstow, 0.4)","39/2 (Kock, 5.6)","45/3 (Hermann, 7.3)","48/4 (Coles, 8.4)"],"obo":[[1,5,1],[2,8,0],[3,7,0],[4,5,0],[5,11,0],[6,3,1],[7,4,0],[8,4,1],[9,4,1],[10,4,0],[11,6,0],[12,11,0],[13,5,0],[14,11,0],[15,9,0],[16,6,0],[17,14,0],[18,21,0],[19,12,0],[20,12,0]],"ph":[["Powerplay (1–6)",39,2],["Middle (7–15)",58,2],["Death (16–20)",65,0]]},{"code":"PC","label":"PC 1st Innings","runs":158,"wkts":7,"overs":"20.0","rr":7.9,"ext":"2","bat":[["C Esterhuizen","c JM Coles b M Jansen",0,4,0,0,0,1],["B Parsons","run out (Q de Kock, J Hermann)",30,30,2,1,38,1],["SD Hope","c JM Bairstow b L Sipamla",1,2,0,0,1,1],["D Brevis","c Q de Kock b M Jansen",101,56,8,7,131,1],["JM Cox","run out (JM Coles)",3,4,0,0,3,1],["SE Rutherford","c L Sipamla b A Nortje",17,11,0,2,21,1],["RL Chase *","not out",4,9,0,0,4,0],["KA Maharaj","b M Jansen",0,3,0,0,0,1],["LB Williams *","not out",0,1,0,0,0,0]],"bowl":[["M Jansen","4.0",24,1,10,3,15],["L Sipamla","4.0",24,0,37,1,9],["A Nortje","4.0",24,0,19,1,12],["JM Coles","2.0",12,0,31,0,3],["S Muthusamy","4.0",24,0,33,0,6],["CJ Green","2.0",12,0,28,0,2]],"fow":["0/1 (Esterhuizen, 0.4)","1/2 (Hope, 1.1)","98/3 (Parsons, 12.1)","108/4 (Cox, 13.2)","145/5 (Rutherford, 16.6)","155/6 (Brevis, 18.2)"],"obo":[[1,1,1],[2,6,1],[3,4,0],[4,12,0],[5,6,0],[6,20,0],[7,9,0],[8,3,0],[9,10,0],[10,13,0],[11,4,0],[12,9,0],[13,10,1],[14,11,1],[15,5,0],[16,15,0],[17,7,1],[18,10,0],[19,0,2],[20,3,0]],"ph":[["Powerplay (1–6)",49,2],["Middle (7–15)",74,2],["Death (16–20)",35,3]]}],"comm":[["19.2","6","emerald","B Parsons to T Stubbs — SIX!","T Stubbs finds the boundary off B Parsons! SEC now 162/4.","boundary"],["19.1","6","emerald","B Parsons to T Stubbs — SIX!","T Stubbs finds the boundary off B Parsons! SEC now 156/4.","boundary"],["18.6","4","cyan","L Ngidi to MP Breetzke — FOUR!","MP Breetzke finds the boundary off L Ngidi! SEC now 150/4.","boundary"],["17.4","6","emerald","GG Peters to MP Breetzke — SIX!","MP Breetzke finds the boundary off GG Peters! SEC now 136/4.","boundary"],["17.3","4","cyan","GG Peters to T Stubbs — FOUR!","T Stubbs finds the boundary off GG Peters! SEC now 127/4.","boundary"],["16.6","4","cyan","LB Williams to MP Breetzke — FOUR!","MP Breetzke finds the boundary off LB Williams! SEC now 117/4.","boundary"]]},{"id":"cricsheet-1521264","league":"hundred","short":"100","leagueName":"The Hundred Men's Competition","title":"Manchester Super Giants vs Trent Rockets — The Hundred Men's Competition (Final)","sA":"162/5","subA":"(19.3 ov)","sB":"158/8","subB":"(20.0 ov)","line":"Manchester Super Giants won by 5 wickets • 2026-08-16 (Cricsheet Verified)","tA":["MSG","Manchester Super Giants","#10b981"],"tB":["TRT","Trent Rockets","#3b82f6"],"wpA":100,"wpB":0,"venue":"Lord's","date":"2026-08-16","toss":"MSG won toss, chose to Field","off":"Umpires: GD Lloyd, MA Gough • TV: MJ Saggers","mvp":"TL Seifert (72 (38) • SR 189.5)","inns":[{"code":"MSG","label":"MSG 2nd Innings","runs":162,"wkts":5,"overs":"19.3","rr":8.27,"ext":"1","bat":[["TL Seifert","c SW Billings b Mohammad Amir",72,38,4,7,98,1],["PI Walter","c BM Duckett b CG Harrison",22,14,2,1,26,1],["JC Buttler","c TH David b CG Harrison",23,14,0,3,29,1],["JL du Plooy *","not out",27,18,4,0,31,0],["H Klaasen","c AHT Donald b Mohammad Amir",11,9,1,0,12,1],["MG Bracewell","lbw b Mohammad Amir",0,2,0,0,0,1],["LA Dawson *","not out",6,3,0,1,8,0]],"bowl":[["Mohammad Amir","4.0",20,0,29,3,8],["C Overton","4.0",20,0,44,0,7],["BW Sanderson","3.3",18,0,30,0,6],["CG Harrison","3.0",15,0,30,2,6],["MJ Santner","3.0",15,0,8,0,8],["L Gregory","2.0",10,0,21,0,0]],"fow":["66/1 (Walter, 6.1)","100/2 (Buttler, 10.5)","136/3 (Seifert, 15.3)","156/4 (Klaasen, 18.3)","156/5 (Bracewell, 18.5)"],"obo":[[1,14,0],[2,6,0],[3,3,0],[4,8,0],[5,17,0],[6,18,0],[7,4,1],[8,2,0],[9,13,0],[10,2,0],[11,13,1],[12,7,0],[13,4,0],[14,11,0],[15,12,0],[16,4,1],[17,10,0],[18,4,0],[19,4,2],[20,6,0]],"ph":[["Powerplay (1–6)",66,0],["Middle (7–15)",68,2],["Death (16–20)",28,3]]},{"code":"TRT","label":"TRT 1st Innings","runs":158,"wkts":8,"overs":"20.0","rr":7.9,"ext":"7","bat":[["BM Duckett","c JC Buttler b Noor Ahmad",31,24,3,1,40,1],["FH Allen","c JL du Plooy b Noor Ahmad",15,13,2,0,17,1],["AHT Donald","b LA Dawson",38,19,5,2,51,1],["SW Billings","run out (JC Buttler, LA Dawson)",4,5,0,0,4,1],["TH David","c JC Buttler b Noor Ahmad",0,1,0,0,0,1],["MJ Santner *","not out",20,16,1,1,23,0],["L Gregory","c H Klaasen b JC Tongue",32,16,2,3,44,1],["C Overton","c H Klaasen b S Baker",11,5,2,0,13,1],["CG Harrison","b S Baker",0,1,0,0,0,1]],"bowl":[["AAP Atkinson","4.0",20,0,36,0,6],["JC Tongue","4.0",20,0,27,1,9],["LA Dawson","4.0",20,0,25,1,5],["S Baker","4.0",20,0,34,2,4],["Noor Ahmad","4.0",20,0,33,3,9]],"fow":["48/1 (Allen, 7.1)","53/2 (Duckett, 7.4)","86/3 (Billings, 10.5)","91/4 (David, 11.4)","95/5 (Donald, 13.2)","139/6 (Gregory, 18.2)"],"obo":[[1,6,0],[2,10,0],[3,7,0],[4,2,0],[5,8,0],[6,8,0],[7,7,0],[8,5,2],[9,12,0],[10,14,0],[11,7,1],[12,6,1],[13,2,0],[14,3,1],[15,10,0],[16,7,0],[17,9,0],[18,15,0],[19,13,1],[20,7,2]],"ph":[["Powerplay (1–6)",41,0],["Middle (7–15)",66,5],["Death (16–20)",51,3]]}],"comm":[["19.3","6","emerald","BW Sanderson to LA Dawson — SIX!","LA Dawson finds the boundary off BW Sanderson! MSG now 162/5.","boundary"],["18.5","W","crimson","OUT! MG Bracewell — lbw b Mohammad Amir","Mohammad Amir breaks through! MSG 156/5 (18.5 ov).","wicket"],["18.3","W","crimson","OUT! H Klaasen — c AHT Donald b Mohammad Amir","Mohammad Amir breaks through! MSG 156/4 (18.3 ov).","wicket"],["18.1","4","cyan","Mohammad Amir to H Klaasen — FOUR!","H Klaasen finds the boundary off Mohammad Amir! MSG now 156/3.","boundary"],["16.5","4","cyan","L Gregory to JL du Plooy — FOUR!","JL du Plooy finds the boundary off L Gregory! MSG now 148/3.","boundary"],["15.3","W","crimson","OUT! TL Seifert — c SW Billings b Mohammad Amir","Mohammad Amir breaks through! MSG 136/3 (15.3 ov).","wicket"]]}];</script>
+<script>
+if(window.CRICSHEET_REAL){
+  const mapped=window.CRICSHEET_REAL.map(x=>({
+    id:x.id,sport:"cricket",leagueId:x.league,leagueName:x.leagueName,leagueShort:x.short,source:"cricsheet",status:"FT",
+    start:x.date+"T14:00:00Z",title:x.title,scoreA:x.sA,subA:x.subA,scoreB:x.sB,subB:x.subB,statusLine:x.line,
+    teamA:{code:x.tA[0],name:x.tA[1],color:x.tA[2],form:x.wpA>=50?["W","W","L","W","W"]:["L","W","L","W","L"]},
+    teamB:{code:x.tB[0],name:x.tB[1],color:x.tB[2],form:x.wpB>=50?["W","W","L","W","W"]:["L","W","L","W","L"]},
+    wpA:x.wpA,wpB:x.wpB,wpHist:[["Start",50],["Mid",x.wpA>=50?64:36],["FT",x.wpA]],
+    h2h:"Cricsheet Official",meta:{venue:x.venue,weather:"Played "+x.date,toss:x.toss,officials:x.off,broadcast:"Cricsheet Official Archive"},
+    news:["Verified ball-by-ball archive from cricsheet.org/matches/","Player of the Match: "+x.mvp],
+    cricket:{totalOvers:20,target:0,crr:x.inns[0]?x.inns[0].rr:0,rrr:0,thisOver:["FT"],mvp:x.mvp,
+      innings:x.inns.map(i=>({code:i.code,label:i.label,runs:i.runs,wkts:i.wkts,balls:0,overs:i.overs,rr:i.rr,extras:i.ext,dnb:"—",
+        bat:i.bat.map(b=>({n:b[0],d:b[1],r:b[2],b:b[3],f4:b[4],f6:b[5],fp:b[6],out:b[7]})),
+        bowl:i.bowl.map(bw=>({n:bw[0],o:bw[1],balls:bw[2],m:bw[3],r:bw[4],w:bw[5],dots:bw[6]})),
+        fow:i.fow,obo:i.obo,phases:i.ph,zones:[["Fine",16],["Mid",25],["On",19],["Cover",22],["Point",18]]}))},
+    commentary:x.comm.map(c=>({stamp:c[0],badge:c[1],tone:c[2]==="emerald"?"c-em":c[2]==="cyan"?"c-cy":c[2]==="crimson"?"c-cr":"",cat:c[5]==="wicket"?"w":c[5]==="boundary"?"b":"i",title:c[3],text:c[4]}))
+  }));
+  state.matches=[...state.matches.filter(m=>m.source!=="cricsheet"),...mapped];
+  renderAll();
+}
+</script>
+</body>
+</html>

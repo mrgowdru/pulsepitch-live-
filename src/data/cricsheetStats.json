@@ -1,0 +1,18 @@
+{
+  "source": "https://cricsheet.org/matches/",
+  "archives": {
+    "IPL": 1243,
+    "BBL": 670,
+    "PSL": 357,
+    "WPL": 88,
+    "CPL": 445,
+    "SA20": 130,
+    "100": 389,
+    "T20I": 5954,
+    "ODI": 3289,
+    "TEST": 934,
+    "RECENT": 249
+  },
+  "totalIndexedFiles": 13628,
+  "importedMatches": 15
+}

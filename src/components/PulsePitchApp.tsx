@@ -1,0 +1,461 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowDown, MessageSquareText, Zap } from "lucide-react";
+import { INITIAL_MATCHES } from "@/data/mockMatches";
+import { CRICSHEET_MATCHES } from "@/data/cricsheetMatches";
+import cricsheetStats from "@/data/cricsheetStats.json";
+import { CURATED_STANDINGS } from "@/data/standings";
+import { getPlayerProfile } from "@/data/playerProfiles";
+import { advanceSimulatedMatch } from "@/lib/matchEngine";
+import type { AlertSettings, LeagueStandings, Match, PhysicsMode, PlayerProfile } from "@/types/sports";
+import { AmbientCanvas } from "./AmbientCanvas";
+import { GravitySection } from "./GravitySection";
+import { Header, SportFilter } from "./Header";
+import { MatchRibbon } from "./MatchRibbon";
+import { HeroScoreboard } from "./HeroScoreboard";
+import { CricketScorecard } from "./CricketScorecard";
+import { FootballLineups } from "./FootballLineups";
+import { AnalyticsPanel } from "./AnalyticsPanel";
+import { CommentaryFeed } from "./CommentaryFeed";
+import { StandingsPanel } from "./StandingsPanel";
+import { AiChatWidget } from "./AiChatWidget";
+import { FloatingBubble } from "./FloatingBubble";
+import { PlayerModal } from "./PlayerModal";
+import { AlertsModal } from "./AlertsModal";
+import { ArchiveExplorer } from "./ArchiveExplorer";
+
+export function PulsePitchApp() {
+  const [matches, setMatches] = useState<Match[]>([...INITIAL_MATCHES, ...CRICSHEET_MATCHES]);
+  const [standings, setStandings] = useState<LeagueStandings[]>(Object.values(CURATED_STANDINGS));
+  const [selectedId, setSelectedId] = useState<string>(INITIAL_MATCHES[0].id);
+  const [matchHistory, setMatchHistory] = useState<string[]>([]);
+  const [sportFilter, setSportFilter] = useState<SportFilter>("all");
+  const [leagueFilter, setLeagueFilter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [favorites, setFavorites] = useState<string[]>(["ind-aus-t20i-2", "mci-ars-epl"]);
+  const [timeZone, setTimeZone] = useState<string>("Asia/Kolkata");
+  const [physicsMode, setPhysicsMode] = useState<PhysicsMode>("full");
+  const [minimized, setMinimized] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [externalAiPrompt, setExternalAiPrompt] = useState<string | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [espnSyncedCount, setEspnSyncedCount] = useState(0);
+  const [selectedPlayer, setSelectedPlayer] = useState<PlayerProfile | null>(null);
+  const [toast, setToast] = useState<{ title: string; body: string; kind: string } | null>(null);
+  const [alerts, setAlerts] = useState<AlertSettings>({
+    enabled: true,
+    browserPush: false,
+    wickets: true,
+    milestones: true,
+    goals: true,
+    redCards: true,
+    fullTime: true,
+    matchStart: false,
+  });
+
+  // Load saved preferences & register PWA service worker
+  useEffect(() => {
+    try {
+      const fav = window.localStorage.getItem("pulsepitch_favs");
+      if (fav) setFavorites(JSON.parse(fav));
+    } catch {}
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
+  // Sync live ESPN Football scoreboards & standings
+  const syncLiveEspn = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch("/api/scores");
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        matches?: Match[];
+        standings?: LeagueStandings[];
+      };
+      if (data.ok && data.matches && data.matches.length > 0) {
+        setEspnSyncedCount(data.matches.length);
+        setMatches((prev) => {
+          const kept = prev.filter((m) => m.source !== "espn-live");
+          return [...kept, ...data.matches!];
+        });
+      }
+      if (data.standings && data.standings.length > 0) {
+        setStandings((prev) => {
+          const liveIds = new Set(data.standings!.map((s) => s.leagueId));
+          const kept = prev.filter((s) => !liveIds.has(s.leagueId));
+          return [...kept, ...data.standings!];
+        });
+      }
+    } catch {
+      // Gracefully continue with local telemetry
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    syncLiveEspn();
+    const id = setInterval(syncLiveEspn, 90000);
+    return () => clearInterval(id);
+  }, [syncLiveEspn]);
+
+  // Real-time ticking simulation for curated live matches so scoreboards, commentary, graphs & bubble stay alive 24/7
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMatches((prev) => {
+        let triggeredAlert: { title: string; body: string; kind: string } | undefined;
+        const next = prev.map((m) => {
+          if (m.status === "LIVE" && m.source === "simulated-live" && (m.id === selectedId || Math.random() > 0.65)) {
+            const res = advanceSimulatedMatch(m);
+            if (res.alert && m.id === selectedId) triggeredAlert = res.alert;
+            return res.updated;
+          }
+          return m;
+        });
+
+        if (triggeredAlert && alerts.enabled) {
+          const shouldShow =
+            (triggeredAlert.kind === "wicket" && alerts.wickets) ||
+            (triggeredAlert.kind === "goal" && alerts.goals) ||
+            (triggeredAlert.kind === "milestone" && alerts.milestones) ||
+            (triggeredAlert.kind === "ft" && alerts.fullTime);
+          if (shouldShow) {
+            setToast(triggeredAlert);
+            setTimeout(() => setToast(null), 4800);
+            if (alerts.browserPush && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+              new Notification(triggeredAlert.title, { body: triggeredAlert.body, icon: "/icon.svg" });
+            }
+          }
+        }
+        return next;
+      });
+    }, 9000);
+    return () => clearInterval(timer);
+  }, [selectedId, alerts]);
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem("pulsepitch_favs", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const filteredMatches = useMemo(() => {
+    return matches.filter((m) => {
+      if (sportFilter === "cricket" && m.sport !== "cricket") return false;
+      if (sportFilter === "football" && m.sport !== "football") return false;
+      if (sportFilter === "favorites" && !favorites.includes(m.id)) return false;
+
+      if (leagueFilter !== "ALL") {
+        const chip = leagueFilter.toUpperCase();
+        const matchLeague =
+          m.leagueId.toUpperCase() === chip ||
+          m.leagueShort.toUpperCase() === chip ||
+          (chip === "100" && m.leagueId === "hundred") ||
+          (chip === "EPL" && m.leagueId === "epl") ||
+          (chip === "LALIGA" && m.leagueId === "laliga") ||
+          (chip === "SERIE A" && m.leagueId === "seriea") ||
+          (chip === "BUNDES" && m.leagueId === "bundesliga") ||
+          (chip === "LIGUE 1" && m.leagueId === "ligue1") ||
+          (chip === "FA CUP" && m.leagueId === "facup") ||
+          (chip === "EREDIV" && m.leagueId === "ned") ||
+          (chip === "SAUDI" && m.leagueId === "ksa") ||
+          (chip === "BRAZIL" && m.leagueId === "bra");
+        if (!matchLeague) return false;
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const hay = `${m.title} ${m.teamA.name} ${m.teamB.name} ${m.leagueName} ${m.meta.venue} ${m.meta.city}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [matches, sportFilter, leagueFilter, searchQuery, favorites]);
+
+  const activeMatch = useMemo(
+    () => matches.find((m) => m.id === selectedId) || filteredMatches[0] || matches[0],
+    [matches, selectedId, filteredMatches]
+  );
+
+  // Sync browser tab title with live active match score
+  useEffect(() => {
+    if (activeMatch) {
+      document.title = `${activeMatch.bubbleTicker} | PulsePitch Live`;
+    }
+  }, [activeMatch]);
+
+  // Auto-hydrate real ESPN Soccer lineups, 28-metric boxscore stats, attendance, news & minute-by-minute commentary when selecting any ESPN match
+  useEffect(() => {
+    if (!activeMatch || activeMatch.source !== "espn-live" || !activeMatch.espnLeagueSlug || !activeMatch.espnEventId) return;
+    if (activeMatch.football && activeMatch.football.stats.length > 0) return;
+
+    let cancelled = false;
+    fetch(`/api/summary?league=${encodeURIComponent(activeMatch.espnLeagueSlug)}&event=${encodeURIComponent(activeMatch.espnEventId)}`)
+      .then((r) => r.json())
+      .then((data: { ok?: boolean; hasData?: boolean; football?: Match["football"]; commentary?: Match["commentary"]; news?: string[]; attendance?: string }) => {
+        if (cancelled || !data.ok || !data.hasData) return;
+        setMatches((prev) =>
+          prev.map((m) =>
+            m.id === activeMatch.id
+              ? {
+                  ...m,
+                  football: data.football ?? m.football,
+                  commentary: data.commentary && data.commentary.length > 0 ? data.commentary : m.commentary,
+                  news: data.news && data.news.length > 0 ? data.news : m.news,
+                  meta: { ...m.meta, attendance: data.attendance ?? m.meta.attendance },
+                  subScoreB: data.football ? `xG* ${data.football.xgA.toFixed(2)} - ${data.football.xgB.toFixed(2)}` : m.subScoreB,
+                }
+              : m
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMatch?.id, activeMatch?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const liveCount = useMemo(() => matches.filter((m) => m.status === "LIVE").length, [matches]);
+
+  const handleCyclePhysics = () => {
+    setPhysicsMode((p) => (p === "full" ? "subtle" : p === "subtle" ? "off" : "full"));
+  };
+
+  const handleAskAi = (prompt: string) => {
+    setExternalAiPrompt(prompt);
+    setAiOpen(true);
+  };
+
+  const selectMatch = useCallback((id: string) => {
+    setSelectedId((curr) => {
+      if (curr !== id) {
+        setMatchHistory((h) => [...h.slice(-14), curr]);
+      }
+      return id;
+    });
+  }, []);
+
+  const handleBack = useCallback(() => {
+    if (minimized) {
+      setMinimized(false);
+      return;
+    }
+    if (aiOpen) {
+      setAiOpen(false);
+      return;
+    }
+    if (selectedPlayer) {
+      setSelectedPlayer(null);
+      return;
+    }
+    if (alertsOpen) {
+      setAlertsOpen(false);
+      return;
+    }
+    if (matchHistory.length > 0) {
+      const prevId = matchHistory[matchHistory.length - 1];
+      setMatchHistory((h) => h.slice(0, -1));
+      setSelectedId(prevId);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (window.scrollY > 180) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (window.history.length > 1) {
+      window.history.back();
+    }
+  }, [minimized, aiOpen, selectedPlayer, alertsOpen, matchHistory]);
+
+  const handleLoadArchiveMatch = useCallback((match: Match) => {
+    setMatches((prev) => {
+      const exists = prev.some((m) => m.id === match.id);
+      return exists ? prev.map((m) => (m.id === match.id ? match : m)) : [match, ...prev];
+    });
+    selectMatch(match.id);
+  }, [selectMatch]);
+
+  const handleSelectPlayer = (name: string, team: string, role?: string) => {
+    setSelectedPlayer(getPlayerProfile(name, team, activeMatch.sport, role));
+  };
+
+  return (
+    <div className="relative min-h-screen overflow-x-clip">
+      <AmbientCanvas sport={activeMatch.sport} physicsMode={physicsMode} />
+
+      <Header
+        sportFilter={sportFilter}
+        onSportFilter={setSportFilter}
+        leagueFilter={leagueFilter}
+        onLeagueFilter={setLeagueFilter}
+        searchQuery={searchQuery}
+        onSearchQuery={setSearchQuery}
+        liveCount={liveCount}
+        timeZone={timeZone}
+        onTimeZone={setTimeZone}
+        physicsMode={physicsMode}
+        onCyclePhysics={handleCyclePhysics}
+        onOpenAlerts={() => setAlertsOpen(true)}
+        alertsEnabled={alerts.enabled}
+        onMinimizeToBubble={() => setMinimized(true)}
+        onRefreshLive={syncLiveEspn}
+        isRefreshing={isRefreshing}
+        favoritesCount={favorites.length}
+        espnSyncedCount={espnSyncedCount}
+        onBack={handleBack}
+        canGoBack={matchHistory.length > 0 || aiOpen || minimized || Boolean(selectedPlayer) || alertsOpen}
+      />
+
+      {/* Live Toast Alert */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -24, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16, scale: 0.92 }}
+            className="liquid-glass fixed left-1/2 top-32 z-[75] -translate-x-1/2 rounded-full border border-emerald-400/50 px-4 py-2 text-xs shadow-2xl"
+          >
+            <span className="font-mono font-bold text-emerald-300">{toast.title}:</span>{" "}
+            <span className="text-white">{toast.body}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content Flow */}
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 pb-32 pt-4 sm:px-6">
+        {/* Horizontal Multi-Match Quick Switcher Ribbon */}
+        <GravitySection depth={0.45} physicsMode={physicsMode}>
+          <MatchRibbon
+            matches={filteredMatches}
+            selectedId={activeMatch.id}
+            onSelect={selectMatch}
+            favorites={favorites}
+            timeZone={timeZone}
+          />
+        </GravitySection>
+
+        {/* 1) TOP HERO SCOREBOARD (Both Teams + Google Sports-style Metadata) */}
+        <GravitySection depth={0.65} physicsMode={physicsMode}>
+          <HeroScoreboard
+            match={activeMatch}
+            isFavorite={favorites.includes(activeMatch.id)}
+            onToggleFavorite={toggleFavorite}
+            timeZone={timeZone}
+            onAskAi={handleAskAi}
+          />
+
+          {/* Directly Underneath Scoreboard: Quick Live Commentary Jump Strip */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+            <a
+              href="#commentary"
+              className="liquid-glass-subtle flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-3.5 py-2 text-xs text-slate-200 transition hover:border-emerald-400/40"
+            >
+              <MessageSquareText className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Commentary • {activeMatch.commentary[0]?.stamp ?? "LIVE"}
+              </span>
+              <span className="truncate text-slate-300">
+                {activeMatch.commentary[0]?.text ?? "Live ball-by-ball / minute-by-minute updates ready."}
+              </span>
+              <ArrowDown className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </a>
+          </div>
+        </GravitySection>
+
+        {/* 2) UNDER SCOREBOARD: Player Stats / Both Teams Scorecard (Left 8 cols) + Live Commentary (Right/Lower Split on Desktop; Full-width stack on mobile) */}
+        <div className="grid gap-5 xl:grid-cols-[1.55fr_0.9fr]">
+          <GravitySection depth={0.95} physicsMode={physicsMode}>
+            {activeMatch.sport === "cricket" ? (
+              <CricketScorecard match={activeMatch} onSelectPlayer={handleSelectPlayer} />
+            ) : (
+              <FootballLineups match={activeMatch} onSelectPlayer={handleSelectPlayer} />
+            )}
+          </GravitySection>
+
+          <GravitySection depth={1.2} physicsMode={physicsMode}>
+            <CommentaryFeed match={activeMatch} />
+          </GravitySection>
+        </div>
+
+        {/* 3) SCROLL DOWN: Interactive Analytics Graphs */}
+        <GravitySection depth={1.1} physicsMode={physicsMode}>
+          <AnalyticsPanel match={activeMatch} />
+        </GravitySection>
+
+        {/* 4) Commercial Extras: Standings (NRR/GD), Fixtures, Match Info, Broadcast & News */}
+        <GravitySection depth={0.85} physicsMode={physicsMode}>
+          <StandingsPanel
+            match={activeMatch}
+            allStandings={standings}
+            allMatches={matches}
+            onSelectMatch={(id) => {
+              selectMatch(id);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            timeZone={timeZone}
+          />
+        </GravitySection>
+
+        {/* 5) Historical Match Archive Explorer (All Cricsheet History + ESPN Past Football Dates) */}
+        <GravitySection depth={0.75} physicsMode={physicsMode}>
+          <ArchiveExplorer onLoadMatch={handleLoadArchiveMatch} />
+        </GravitySection>
+
+        {/* Footer */}
+        <footer className="flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-5 text-xs text-slate-500 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <Zap className="h-3.5 w-3.5 text-emerald-400" />
+            <span>
+              <strong className="text-slate-300">PulsePitch Live</strong> • Cricket & Football Global Hub • Designed with Google Stitch
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
+            <span>Football: 16-League Live ESPN API + Match Summaries</span>
+            <span>•</span>
+            <span>Cricket Archive: {cricsheetStats.totalIndexedFiles.toLocaleString()} Cricsheet indexed ({cricsheetStats.importedMatches} full cards)</span>
+            <span>•</span>
+            <span>AI: Gemini Free Tier / Local Analyst</span>
+          </div>
+        </footer>
+      </main>
+
+      {/* Draggable Glowing Floating Capsule Bubble + Background Mode + Real PiP Popout */}
+      <FloatingBubble
+        match={activeMatch}
+        allMatches={matches}
+        minimized={minimized}
+        onRestore={() => setMinimized(false)}
+        onSelectMatch={selectMatch}
+        onOpenAi={() => setAiOpen(true)}
+        recentFlash={toast?.title ?? null}
+      />
+
+      {/* Bottom-Right Glowing Gemini AI Chat Widget */}
+      <AiChatWidget
+        match={activeMatch}
+        open={aiOpen}
+        onToggleOpen={setAiOpen}
+        externalPrompt={externalAiPrompt}
+        onClearExternalPrompt={() => setExternalAiPrompt(null)}
+        hidden={minimized}
+      />
+
+      {/* Player Career Modal */}
+      <PlayerModal profile={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
+
+      {/* Live Alerts Settings Modal */}
+      <AlertsModal open={alertsOpen} settings={alerts} onChange={setAlerts} onClose={() => setAlertsOpen(false)} />
+    </div>
+  );
+}
