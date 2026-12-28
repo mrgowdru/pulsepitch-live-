@@ -26,10 +26,16 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim().toLowerCase();
   const league = (req.nextUrl.searchParams.get("league") || "ALL").trim().toUpperCase();
   const year = (req.nextUrl.searchParams.get("year") || "ALL").trim();
+  const gender = (req.nextUrl.searchParams.get("gender") || "all").trim().toLowerCase();
   const page = Math.max(1, Number.parseInt(req.nextUrl.searchParams.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(6, Number.parseInt(req.nextUrl.searchParams.get("limit") || "18", 10) || 18));
 
   const filtered = index.filter((m) => {
+    if (gender === "men" || gender === "women") {
+      const itemGender =
+        m.gender || (m.event.toLowerCase().includes("women") || m.leagueId === "wpl" ? "women" : "men");
+      if (itemGender !== gender) return false;
+    }
     if (league !== "ALL" && m.leagueShort.toUpperCase() !== league && m.leagueId.toUpperCase() !== league) {
       return false;
     }

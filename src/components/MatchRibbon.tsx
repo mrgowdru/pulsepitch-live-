@@ -75,6 +75,11 @@ export function MatchRibbon({ matches, selectedId, onSelect, favorites, timeZone
                     CS
                   </span>
                 )}
+                {m.gender === "women" && (
+                  <span className="rounded-full bg-pink-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-pink-200">
+                    W
+                  </span>
+                )}
                 {isFav && <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />}
               </div>
             </div>

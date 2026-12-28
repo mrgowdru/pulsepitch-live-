@@ -9,7 +9,7 @@ import cricsheetStats from "@/data/cricsheetStats.json";
 import { CURATED_STANDINGS } from "@/data/standings";
 import { getPlayerProfile } from "@/data/playerProfiles";
 import { advanceSimulatedMatch } from "@/lib/matchEngine";
-import type { AlertSettings, LeagueStandings, Match, PhysicsMode, PlayerProfile } from "@/types/sports";
+import type { AlertSettings, GenderFilter, LeagueStandings, Match, PhysicsMode, PlayerProfile } from "@/types/sports";
 import { AmbientCanvas } from "./AmbientCanvas";
 import { GravitySection } from "./GravitySection";
 import { Header, SportFilter } from "./Header";
@@ -32,6 +32,7 @@ export function PulsePitchApp() {
   const [selectedId, setSelectedId] = useState<string>(INITIAL_MATCHES[0].id);
   const [matchHistory, setMatchHistory] = useState<string[]>([]);
   const [sportFilter, setSportFilter] = useState<SportFilter>("all");
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
   const [leagueFilter, setLeagueFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [favorites, setFavorites] = useState<string[]>(["ind-aus-t20i-2", "mci-ars-epl"]);
@@ -155,6 +156,15 @@ export function PulsePitchApp() {
       if (sportFilter === "football" && m.sport !== "football") return false;
       if (sportFilter === "favorites" && !favorites.includes(m.id)) return false;
 
+      if (genderFilter !== "all") {
+        const g =
+          m.gender ||
+          (`${m.leagueName} ${m.title} ${m.teamA.name} ${m.teamB.name}`.toLowerCase().includes("women") || m.leagueId === "wpl"
+            ? "women"
+            : "men");
+        if (g !== genderFilter) return false;
+      }
+
       if (leagueFilter !== "ALL") {
         const chip = leagueFilter.toUpperCase();
         const matchLeague =
@@ -180,7 +190,7 @@ export function PulsePitchApp() {
       }
       return true;
     });
-  }, [matches, sportFilter, leagueFilter, searchQuery, favorites]);
+  }, [matches, sportFilter, genderFilter, leagueFilter, searchQuery, favorites]);
 
   const activeMatch = useMemo(
     () => matches.find((m) => m.id === selectedId) || filteredMatches[0] || matches[0],
@@ -297,6 +307,8 @@ export function PulsePitchApp() {
       <Header
         sportFilter={sportFilter}
         onSportFilter={setSportFilter}
+        genderFilter={genderFilter}
+        onGenderFilter={setGenderFilter}
         leagueFilter={leagueFilter}
         onLeagueFilter={setLeagueFilter}
         searchQuery={searchQuery}

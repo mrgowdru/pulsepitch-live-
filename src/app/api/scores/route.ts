@@ -132,6 +132,7 @@ async function fetchLeagueEvents(feed: (typeof FOOTBALL_FEEDS)[number], datePara
         leagueName: feed.name,
         leagueShort: feed.short,
         isInternational: feed.intl,
+        gender: `${feed.name} ${nameA} ${nameB}`.toLowerCase().includes("women") ? "women" : "men",
         source: "espn-live",
         status,
         startTimeIso: ev.date || new Date().toISOString(),

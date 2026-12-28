@@ -1298,7 +1298,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1561127",
@@ -2924,7 +2925,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1561126",
@@ -4450,7 +4452,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "wicket",
         "team": "A"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1566849",
@@ -5602,7 +5605,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1535465",
@@ -6821,7 +6825,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1535464",
@@ -7975,7 +7980,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1545505",
@@ -9241,7 +9247,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1545504",
@@ -10461,7 +10468,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1527595",
@@ -11687,7 +11695,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1527594",
@@ -12885,7 +12894,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1513703",
@@ -14015,7 +14025,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "women"
   },
   {
     "id": "cricsheet-1513702",
@@ -15192,7 +15203,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "women"
   },
   {
     "id": "cricsheet-1534217",
@@ -16405,7 +16417,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1494286",
@@ -17611,7 +17624,8 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "wicket",
         "team": "A"
       }
-    ]
+    ],
+    "gender": "men"
   },
   {
     "id": "cricsheet-1521264",
@@ -18833,6 +18847,7 @@ export const CRICSHEET_MATCHES: Match[] = [
         "category": "boundary",
         "team": "B"
       }
-    ]
+    ],
+    "gender": "men"
   }
 ];

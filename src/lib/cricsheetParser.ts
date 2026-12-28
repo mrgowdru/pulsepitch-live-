@@ -24,6 +24,7 @@ export interface CricsheetIndexItem {
   result: string;
   venue: string;
   city: string;
+  gender?: "men" | "women";
 }
 
 const TEAM_COLORS: Record<string, string> = {
@@ -133,6 +134,7 @@ interface RawDelivery {
 interface RawCricsheet {
   info?: {
     dates?: string[];
+    gender?: string;
     match_type?: string;
     team_type?: string;
     overs?: number;
@@ -489,6 +491,10 @@ export function parseCricsheetMatch(raw: RawCricsheet, meta: CricsheetIndexItem)
     leagueName: info.event?.name || meta.event,
     leagueShort: meta.leagueShort,
     isInternational: info.team_type === "international",
+    gender:
+      info.gender?.toLowerCase() === "female" || meta.gender === "women" || meta.leagueId === "wpl"
+        ? "women"
+        : "men",
     source: "cricsheet",
     status: "FT",
     startTimeIso: `${meta.date}T14:00:00Z`,

@@ -25,6 +25,7 @@ export function ArchiveExplorer({ onLoadMatch }: ArchiveExplorerProps) {
   const [q, setQ] = useState("");
   const [league, setLeague] = useState("ALL");
   const [year, setYear] = useState("ALL");
+  const [gender, setGender] = useState<"all" | "men" | "women">("all");
   const [page, setPage] = useState(1);
   const [years, setYears] = useState<string[]>([]);
   const [items, setItems] = useState<CricsheetIndexItem[]>([]);
@@ -49,6 +50,7 @@ export function ArchiveExplorer({ onLoadMatch }: ArchiveExplorerProps) {
         q,
         league,
         year,
+        gender,
         page: String(nextPage),
         limit: "12",
       });
@@ -73,7 +75,7 @@ export function ArchiveExplorer({ onLoadMatch }: ArchiveExplorerProps) {
     } finally {
       setLoadingList(false);
     }
-  }, [q, league, year]);
+  }, [q, league, year, gender]);
 
   useEffect(() => {
     if (tab !== "cricket") return;
@@ -185,6 +187,32 @@ export function ArchiveExplorer({ onLoadMatch }: ArchiveExplorerProps) {
               />
             </div>
 
+            <div className="flex shrink-0 items-center rounded-full border border-white/12 bg-slate-950/70 p-0.5" role="group" aria-label="Filter archive by Men's or Women's">
+              {([
+                { id: "all", label: "All" },
+                { id: "men", label: "Men's" },
+                { id: "women", label: "Women's" },
+              ] as const).map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => {
+                    setGender(g.id);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-semibold transition",
+                    gender === g.id
+                      ? g.id === "women"
+                        ? "bg-pink-500/30 text-pink-100"
+                        : "bg-amber-500/28 text-amber-100"
+                      : "text-slate-400 hover:text-white"
+                  )}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
             <select
               value={year}
               onChange={(e) => {
@@ -255,9 +283,16 @@ export function ArchiveExplorer({ onLoadMatch }: ArchiveExplorerProps) {
                     className="group flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/45 p-3.5 text-left transition hover:border-amber-400/45 hover:bg-white/[0.05] disabled:opacity-60"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full border border-amber-400/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
-                        {item.leagueShort}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full border border-amber-400/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200">
+                          {item.leagueShort}
+                        </span>
+                        {item.gender === "women" && (
+                          <span className="rounded-full border border-pink-400/35 bg-pink-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-pink-200">
+                            W
+                          </span>
+                        )}
+                      </div>
                       <span className="font-mono text-[10px] text-slate-400 tabular">{item.date}</span>
                     </div>
                     <div>

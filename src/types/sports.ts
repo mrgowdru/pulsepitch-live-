@@ -1,4 +1,5 @@
 export type Sport = "cricket" | "football";
+export type GenderFilter = "all" | "men" | "women";
 export type MatchStatus = "LIVE" | "UPCOMING" | "FT" | "INNINGS BREAK" | "HT" | "STUMPS";
 export type PhysicsMode = "full" | "subtle" | "off";
 
@@ -226,6 +227,7 @@ export interface Match {
   leagueName: string;
   leagueShort: string;
   isInternational: boolean;
+  gender?: "men" | "women";
   source: "espn-live" | "simulated-live" | "cricsheet";
   status: MatchStatus;
   startTimeIso: string;

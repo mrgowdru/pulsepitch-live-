@@ -3,13 +3,15 @@
 import { ArrowLeft, Bell, Clock, Compass, Heart, Orbit, PictureInPicture2, RefreshCw, Search, Zap } from "lucide-react";
 import { FEATURED_LEAGUE_CHIPS } from "@/data/leagues";
 import { TIMEZONES, cn } from "@/lib/format";
-import type { PhysicsMode } from "@/types/sports";
+import type { GenderFilter, PhysicsMode } from "@/types/sports";
 
 export type SportFilter = "all" | "cricket" | "football" | "favorites";
 
 interface HeaderProps {
   sportFilter: SportFilter;
   onSportFilter: (f: SportFilter) => void;
+  genderFilter: GenderFilter;
+  onGenderFilter: (g: GenderFilter) => void;
   leagueFilter: string;
   onLeagueFilter: (chip: string) => void;
   searchQuery: string;
@@ -33,6 +35,8 @@ interface HeaderProps {
 export function Header({
   sportFilter,
   onSportFilter,
+  genderFilter,
+  onGenderFilter,
   leagueFilter,
   onLeagueFilter,
   searchQuery,
@@ -185,7 +189,7 @@ export function Header({
 
         {/* Second Row: Sport Tabs & League Filter Chips */}
         <div className="flex flex-col gap-2 border-t border-white/8 py-2.5 lg:flex-row lg:items-center lg:justify-between">
-          {/* Sport Switcher */}
+          {/* Sport Switcher + Men's / Women's Toggle */}
           <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
             {([
               { id: "all", label: "All Sports", icon: Compass },
@@ -211,6 +215,31 @@ export function Header({
                 </button>
               );
             })}
+
+            <span className="mx-1 h-4 w-px shrink-0 bg-white/15" aria-hidden="true" />
+
+            <div className="flex shrink-0 items-center rounded-full border border-white/12 bg-slate-950/60 p-0.5" role="group" aria-label="Filter by Men's or Women's">
+              {([
+                { id: "all", label: "All" },
+                { id: "men", label: "Men's" },
+                { id: "women", label: "Women's" },
+              ] as const).map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => onGenderFilter(g.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition",
+                    genderFilter === g.id
+                      ? g.id === "women"
+                        ? "bg-pink-500/30 text-pink-100 shadow-[0_0_10px_rgba(236,72,153,0.28)]"
+                        : "bg-cyan-500/28 text-cyan-100 shadow-[0_0_10px_rgba(6,182,212,0.24)]"
+                      : "text-slate-400 hover:text-white"
+                  )}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Mobile Search */}
