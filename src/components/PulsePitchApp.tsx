@@ -41,7 +41,7 @@ import { AuthModal, type LocalSessionAccount } from "./AuthModal";
 import { MyTeamModal, type SavedCricketPick, type SavedFootballPick } from "./MyTeamModal";
 import { PlayerDossierModal, type DossierTarget } from "./PlayerDossierModal";
 import { FOOTBALL_STARS } from "@/data/footballPlayers";
-import { loadCloudUserData, saveCloudUserData, subscribeAuth } from "@/lib/accountSync";
+import { completePendingAuthFlows, loadCloudUserData, saveCloudUserData, subscribeAuth } from "@/lib/accountSync";
 import { setScrollRefreshRate } from "@/lib/scrollFrameLoop";
 import type { User } from "firebase/auth";
 
@@ -243,8 +243,9 @@ export function PulsePitchApp() {
     } catch {}
   }, []);
 
-  // Subscribe to Firebase Auth & hydrate cloud data across devices when signed in
+  // Subscribe to Firebase Auth, complete OAuth redirects / magic links & hydrate cloud data across devices
   useEffect(() => {
+    completePendingAuthFlows().catch(() => {});
     const unsub = subscribeAuth(async (u) => {
       setCloudUser(u);
       if (!u) return;

@@ -176,10 +176,10 @@ export function ProfileSettingsModal({
                     <Cloud className="h-4 w-4 shrink-0 text-cyan-300" />
                     <div className="min-w-0">
                       <div className="truncate text-xs font-bold text-white">
-                        {cloudUserEmail ? "Cloud Sync On" : "Sign In / Sync"}
+                        {cloudUserEmail ? "SSO Cloud Sync On" : "SSO / Social Login"}
                       </div>
                       <div className="truncate font-mono text-[9px] text-cyan-200">
-                        {cloudUserEmail || "Google • Apple • MS • Email"}
+                        {cloudUserEmail || "Google • Apple • MS • GitHub • SAML"}
                       </div>
                     </div>
                   </div>
