@@ -106,9 +106,13 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
       ? Math.max(0, 100 - displayProbA - displayProbB)
       : 0;
 
+  const isLive = match.status === "LIVE";
+  const isCompleted = match.status === "FT";
+  const isUpcoming = match.status === "UPCOMING";
+
   return (
     <section
-      aria-label="Live Match Scoreboard"
+      aria-label={isLive ? "Live Match Scoreboard" : isCompleted ? "Completed Match Archive Scoreboard" : "Upcoming Match Fixture"}
       className="liquid-glass relative overflow-hidden rounded-3xl p-4 sm:p-6"
     >
       {/* Refractive inner highlight sheen */}
@@ -125,15 +129,19 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider",
-              match.status === "LIVE"
+              isLive
                 ? "border-red-400/55 bg-red-500/20 text-red-300 shadow-[0_0_16px_rgba(239,68,68,0.28)]"
-                : match.status === "FT"
+                : isCompleted
                   ? "border-white/15 bg-white/10 text-slate-200"
                   : "border-cyan-400/45 bg-cyan-500/15 text-cyan-200"
             )}
           >
-            {match.status === "LIVE" && <Radio className="h-3 w-3 animate-pulse" />}
-            {match.status === "LIVE" ? "LIVE" : match.status}
+            {isLive && <Radio className="h-3 w-3 animate-pulse" />}
+            {isLive ? "LIVE" : isCompleted ? "COMPLETED • ARCHIVE" : "UPCOMING"}
+          </span>
+
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-slate-300 tabular">
+            {formatMatchDate(match.startTimeIso, timeZone)} • {formatMatchTime(match.startTimeIso, timeZone)}
           </span>
 
           <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
@@ -281,8 +289,8 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
             )}
           </div>
 
-          {/* Cricket This Over Orbs */}
-          {match.sport === "cricket" && match.cricket && match.cricket.currentOverBalls.length > 0 && (
+          {/* Cricket This Over Orbs (LIVE matches ONLY — never shown on completed archives!) */}
+          {isLive && match.sport === "cricket" && match.cricket && match.cricket.currentOverBalls.length > 0 && (
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-[9px] uppercase tracking-wider text-slate-400">This Over</span>
               {match.cricket.currentOverBalls.map((b, i) => (
@@ -352,31 +360,34 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
         </div>
       </div>
 
-      {/* Win Probability Split Bar */}
-      <div className="mt-5">
-        <div className="mb-1.5 flex items-center justify-between font-mono text-[11px] tabular">
-          <span className="font-semibold text-emerald-300">
-            WIN PROB • {match.teamA.code} {displayProbA}%
-          </span>
-          {drawProb > 0 && <span className="text-slate-400">DRAW {drawProb}%</span>}
-          <span className="font-semibold text-cyan-300">
-            {match.teamB.code} {displayProbB}%
-          </span>
+      {/* Win Probability Split Bar (hidden before kickoff on upcoming fixtures) */}
+      {!isUpcoming && (
+        <div className="mt-5">
+          <div className="mb-1.5 flex items-center justify-between font-mono text-[11px] tabular">
+            <span className="font-semibold text-emerald-300">
+              {isCompleted ? "FINAL OUTCOME • " : "WIN PROB • "}
+              {match.teamA.code} {displayProbA}%
+            </span>
+            {drawProb > 0 && <span className="text-slate-400">DRAW {drawProb}%</span>}
+            <span className="font-semibold text-cyan-300">
+              {match.teamB.code} {displayProbB}%
+            </span>
+          </div>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-700"
+              style={{ width: `${displayProbA}%` }}
+            />
+            {drawProb > 0 && (
+              <div className="h-full bg-slate-500/70 transition-all duration-700" style={{ width: `${drawProb}%` }} />
+            )}
+            <div
+              className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-700"
+              style={{ width: `${displayProbB}%` }}
+            />
+          </div>
         </div>
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-700"
-            style={{ width: `${displayProbA}%` }}
-          />
-          {drawProb > 0 && (
-            <div className="h-full bg-slate-500/70 transition-all duration-700" style={{ width: `${drawProb}%` }} />
-          )}
-          <div
-            className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-700"
-            style={{ width: `${displayProbB}%` }}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Google Metadata Chips + Form + H2H */}
       <div className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-3.5 lg:flex-row lg:items-center lg:justify-between">
@@ -430,7 +441,7 @@ export function HeroScoreboard({ match, isFavorite, onToggleFavorite, timeZone, 
               className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.18)] transition hover:bg-amber-500/25 active:scale-95"
             >
               <Flame className="h-3 w-3" />
-              Live Reactions
+              {isLive ? "Live Reactions" : isCompleted ? "Fan Reactions" : "Pre-Match Chat"}
             </button>
           )}
         </div>

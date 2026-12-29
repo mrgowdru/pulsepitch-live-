@@ -141,8 +141,17 @@ export function ArchiveExplorer({
     if (data.years && data.years.length > 0) setYears(data.years);
   }, []);
 
+  // Keep standings year synced when user picks a specific year in the top dropdown; reset when league changes
+  useEffect(() => {
+    setStandingsYear(year !== "ALL" ? year : "");
+  }, [year, standingsLeague]);
+
+  const [standingsRetry, setStandingsRetry] = useState(0);
+  const [archiveRetry, setArchiveRetry] = useState(0);
+  const [standingsError, setStandingsError] = useState<string | null>(null);
+
   const fetchCricketIndex = useCallback(
-    async (nextPage: number) => {
+    async (nextPage: number, attempt = 0) => {
       const limit = viewMode === "series" ? "9" : "12";
       const params = new URLSearchParams({
         view: viewMode,
@@ -156,7 +165,7 @@ export function ArchiveExplorer({
       });
       const cacheKey = `archive:${params.toString()}`;
       const cached = getCachedData<ArchiveApiResponse>(cacheKey);
-      if (cached) {
+      if (cached && cached.ok && (cached.totalIndexed ?? 0) > 0) {
         applyArchiveData(cached, true);
         setLoadingList(false);
         setCricError(null);
@@ -167,14 +176,21 @@ export function ArchiveExplorer({
       setServedFromCache(false);
       setCricError(null);
       try {
-        const res = await fetch(`/api/archive/cricket?${params.toString()}`);
+        const res = await fetch(`/api/archive/cricket?${params.toString()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as ArchiveApiResponse;
         if (data.ok) {
           applyArchiveData(data, res.headers.get("X-PulsePitch-Cache") === "HIT");
-          setCachedData(cacheKey, data, 15 * 60 * 1000);
+          if ((data.totalIndexed ?? 0) > 0) setCachedData(cacheKey, data, 15 * 60 * 1000);
+        } else {
+          throw new Error("Archive returned empty state");
         }
       } catch {
-        setCricError("Could not reach archive API.");
+        if (attempt < 1) {
+          setTimeout(() => fetchCricketIndex(nextPage, attempt + 1), 600);
+          return;
+        }
+        setCricError("Archive data failed to load. Please click Retry.");
       } finally {
         setLoadingList(false);
       }
@@ -186,12 +202,7 @@ export function ArchiveExplorer({
     if (tab !== "cricket") return;
     const t = setTimeout(() => fetchCricketIndex(page), q ? 160 : 0);
     return () => clearTimeout(t);
-  }, [tab, page, q, fetchCricketIndex]);
-
-  // Keep standings year synced when user picks a specific year in the top dropdown
-  useEffect(() => {
-    if (year !== "ALL") setStandingsYear(year);
-  }, [year]);
+  }, [tab, page, q, archiveRetry, fetchCricketIndex]);
 
   // Fetch real Points Table / ICC Rankings + match-by-match progression data from Cricsheet
   useEffect(() => {
@@ -233,29 +244,44 @@ export function ArchiveExplorer({
     };
 
     const cached = getCachedData<StandingsApiRes>(cacheKey);
-    if (cached) {
+    if (cached && cached.ok && (cached.years?.length ?? 0) > 0) {
       apply(cached);
       setStandingsLoading(false);
+      setStandingsError(null);
       return;
     }
 
     let cancelled = false;
     setStandingsLoading(true);
-    fetch(`/api/archive/cricket/standings?${params.toString()}`)
-      .then((r) => r.json())
-      .then((data: StandingsApiRes) => {
+    setStandingsError(null);
+    const loadStandings = async (attempt = 0) => {
+      try {
+        const r = await fetch(`/api/archive/cricket/standings?${params.toString()}`, { cache: "no-store" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = (await r.json()) as StandingsApiRes;
         if (cancelled) return;
-        apply(data);
-        setCachedData(cacheKey, data, 15 * 60 * 1000);
-      })
-      .catch(() => {})
-      .finally(() => {
+        if (data.ok) {
+          apply(data);
+          if ((data.years?.length ?? 0) > 0) setCachedData(cacheKey, data, 15 * 60 * 1000);
+        } else {
+          throw new Error("Empty standings response");
+        }
+      } catch {
+        if (cancelled) return;
+        if (attempt < 1) {
+          setTimeout(() => loadStandings(attempt + 1), 600);
+          return;
+        }
+        setStandingsError("Standings failed to load.");
+      } finally {
         if (!cancelled) setStandingsLoading(false);
-      });
+      }
+    };
+    loadStandings();
     return () => {
       cancelled = true;
     };
-  }, [tab, standingsLeague, standingsYear, gender]);
+  }, [tab, standingsLeague, standingsYear, gender, standingsRetry]);
 
   const openCricketMatch = async (id: string) => {
     const cacheKey = `match:${id}`;
@@ -536,15 +562,28 @@ export function ArchiveExplorer({
             )}
 
             <span className="ml-auto shrink-0 font-mono text-[10px] text-slate-400 tabular">
-              {viewMode === "series"
-                ? `${totalMatched.toLocaleString()} series (${totalMatchesInSeries.toLocaleString()} matches)`
-                : `${totalMatched.toLocaleString()} matches`}
+              {loadingList
+                ? "Loading..."
+                : viewMode === "series"
+                  ? `${totalMatched.toLocaleString()} series (${totalMatchesInSeries.toLocaleString()} matches)`
+                  : `${totalMatched.toLocaleString()} matches`}
             </span>
           </div>
 
-          {cricError && (
-            <div className="rounded-xl border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-200">
-              {cricError}
+          {(cricError || standingsError) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-400/35 bg-red-500/15 px-3 py-2 text-xs text-red-200">
+              <span>{cricError || standingsError}</span>
+              <button
+                onClick={() => {
+                  setCricError(null);
+                  setStandingsError(null);
+                  setArchiveRetry((n) => n + 1);
+                  setStandingsRetry((n) => n + 1);
+                }}
+                className="rounded-full border border-red-300/40 bg-red-500/25 px-3 py-0.5 font-mono text-[10px] font-bold text-white hover:bg-red-500/40"
+              >
+                Retry
+              </button>
             </div>
           )}
 

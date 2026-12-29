@@ -85,7 +85,9 @@ export function LeaguePointsTable({
               {league} {isInternationalFormat ? "ICC Rankings" : "Points Table"}
             </h3>
             <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">
-              {years.length} {years.length === 1 ? "season" : "seasons"} • {totalMatches} matches
+              {loading
+                ? "Loading seasons..."
+                : `${years.length} ${years.length === 1 ? "season" : "seasons"} • ${totalMatches} matches`}
             </p>
           </div>
         </div>

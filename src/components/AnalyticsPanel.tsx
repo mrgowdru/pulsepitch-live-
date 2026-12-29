@@ -32,9 +32,40 @@ const tooltipStyle = {
 };
 
 export function AnalyticsPanel({ match }: AnalyticsPanelProps) {
+  const isLive = match.status === "LIVE";
+  const isUpcoming = match.status === "UPCOMING";
+  const isCompleted = match.status === "FT";
+
+  // Issue #6: Do NOT display score-based analytics before play begins
+  if (isUpcoming) {
+    return (
+      <section aria-label="Pre-Match Analytics Preview" className="liquid-glass rounded-3xl p-6 text-center">
+        <BarChart3 className="mx-auto mb-2 h-6 w-6 text-cyan-400" />
+        <h2 className="font-display text-lg font-bold text-white">Pre-Match Preview &amp; Analytics</h2>
+        <p className="mx-auto mt-1 max-w-lg text-xs text-slate-300 sm:text-sm">
+          Score-based charts ({match.sport === "cricket" ? "Manhattan, Worm, Phase Breakdown & Scoring Zones" : "xG Race, Attack Momentum & Shot Map"}) stay hidden until play begins.
+        </p>
+        <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 font-mono text-[11px]">
+          <span className="rounded-full border border-cyan-400/35 bg-cyan-500/12 px-3 py-1 text-cyan-200">
+            Status: UPCOMING
+          </span>
+          <span className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 text-slate-300">
+            Venue: {match.meta.venue}
+          </span>
+          {match.h2h.played > 0 && (
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-emerald-200">
+              H2H: {match.teamA.code} {match.h2h.teamAWins}–{match.h2h.teamBWins} {match.teamB.code}
+            </span>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   if (match.sport === "cricket" && match.cricket) {
     const innA = match.cricket.innings[0];
     const innB = match.cricket.innings[1];
+    if (!innA) return null;
     const wormData = (innB ? innB.overByOver : innA.overByOver).map((entry) => {
       const matchA = innA.overByOver.find((o) => o.over === entry.over);
       const matchB = innB?.overByOver.find((o) => o.over === entry.over);
@@ -47,13 +78,21 @@ export function AnalyticsPanel({ match }: AnalyticsPanelProps) {
 
     return (
       <section aria-label="Match Analytics Graphs" className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-emerald-400" />
-            <h2 className="font-display text-xl font-bold tracking-tight text-white">Match Analytics</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight text-white">
+              {isCompleted ? "Match Recap Analytics" : "Match Analytics"}
+            </h2>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-            LIVE TELEMETRY
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest ${
+              isLive
+                ? "border-red-400/45 bg-red-500/15 text-red-300"
+                : "border-white/15 bg-white/[0.06] text-slate-300"
+            }`}
+          >
+            {isLive ? "LIVE TELEMETRY" : "FINAL ARCHIVE SNAPSHOT • FROZEN"}
           </span>
         </div>
 
@@ -118,11 +157,12 @@ export function AnalyticsPanel({ match }: AnalyticsPanelProps) {
           {/* Win Probability Timeline */}
           <div className="liquid-glass rounded-3xl p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-white flex items-center gap-1.5">
-                <TrendingUp className="h-4 w-4 text-cyan-400" /> Win Probability Timeline
+              <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                <TrendingUp className="h-4 w-4 text-cyan-400" />
+                {isCompleted ? "Historical Win Probability" : "Win Probability Timeline"}
               </h3>
               <span className="font-mono text-[11px] font-bold text-emerald-300 tabular">
-                {match.teamA.code} {match.winProbA}%
+                {isCompleted ? `Final: ${match.teamA.code} ${match.winProbA}%` : `${match.teamA.code} ${match.winProbA}%`}
               </span>
             </div>
             <div className="h-52 w-full">
@@ -203,10 +243,18 @@ export function AnalyticsPanel({ match }: AnalyticsPanelProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-cyan-400" />
-            <h2 className="font-display text-xl font-bold tracking-tight text-white">Match Analytics</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight text-white">
+              {isCompleted ? "Full-Time Match Analytics" : "Match Analytics"}
+            </h2>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-            xG • MOMENTUM • SHOT MAP
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest ${
+              isLive
+                ? "border-red-400/45 bg-red-500/15 text-red-300"
+                : "border-white/15 bg-white/[0.06] text-slate-300"
+            }`}
+          >
+            {isLive ? "LIVE xG • MOMENTUM" : "FINAL ARCHIVE • FROZEN"}
           </span>
         </div>
 

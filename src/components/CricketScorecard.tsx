@@ -13,17 +13,24 @@ interface CricketScorecardProps {
 function InningsBlock({
   innings,
   bowlingTeamCode,
+  isLive,
   onSelectPlayer,
 }: {
   innings: CricketInnings;
   bowlingTeamCode: string;
+  isLive: boolean;
   onSelectPlayer: (name: string, team: string, role?: string) => void;
 }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]" />
+          <span
+            className={cn(
+              "h-2.5 w-2.5 rounded-full",
+              isLive ? "bg-emerald-400 shadow-[0_0_8px_#10b981]" : "bg-slate-400"
+            )}
+          />
           <h3 className="font-display text-sm font-bold text-white sm:text-base">{innings.label}</h3>
         </div>
         <div className="font-mono text-sm font-bold text-emerald-300 tabular">
@@ -49,42 +56,59 @@ function InningsBlock({
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06]">
-            {innings.batters.map((b) => (
-              <tr
-                key={b.id}
-                onClick={() => onSelectPlayer(b.name, innings.teamName, b.role)}
-                className="cursor-pointer transition hover:bg-white/[0.04]"
-              >
-                <td className="py-2.5 pr-3">
-                  <div className="flex items-center gap-1.5 font-semibold text-white">
-                    <span className="hover:text-emerald-300 transition">{b.name}</span>
-                    {!b.isOut && (
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
-                        {b.isOnStrike ? "STRIKE" : "NOT OUT"}
-                      </span>
+            {innings.batters.map((b) => {
+              // Strip trailing "*" from Cricsheet display names so we never duplicate "* NOT OUT not out"
+              const cleanName = b.name.replace(/\s*\*$/, "").trim();
+              const isRedundantNotOut = !b.isOut && b.dismissal.trim().toLowerCase() === "not out";
+              return (
+                <tr
+                  key={b.id}
+                  onClick={() => onSelectPlayer(cleanName, innings.teamName, b.role)}
+                  className="cursor-pointer transition hover:bg-white/[0.04]"
+                >
+                  <td className="py-2.5 pr-3">
+                    <div className="flex items-center gap-1.5 font-semibold text-white">
+                      <span className="transition hover:text-emerald-300">{cleanName}</span>
+                      {!b.isOut && (
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-emerald-300">
+                          {isLive && b.isOnStrike ? "ON STRIKE" : "NOT OUT"}
+                        </span>
+                      )}
+                    </div>
+                    {!isRedundantNotOut && (
+                      <div className="text-[11px] text-slate-400">{b.dismissal}</div>
                     )}
-                  </div>
-                  <div className="text-[11px] text-slate-400">{b.dismissal}</div>
-                </td>
-                <td className={cn("px-2 py-2.5 text-right font-mono font-bold tabular", !b.isOut ? "text-emerald-300" : "text-white")}>
-                  {b.runs}
-                </td>
-                <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.balls}</td>
-                <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.fours}</td>
-                <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.sixes}</td>
-                <td className={cn("px-2 py-2.5 text-right font-mono tabular", b.sr >= 160 ? "text-cyan-300" : "text-slate-300")}>
-                  {b.sr.toFixed(1)}
-                </td>
-                <td className="py-2.5 pl-2 text-right font-mono text-[11px] text-violet-300 tabular">
-                  {b.fantasyPts}
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td
+                    className={cn(
+                      "px-2 py-2.5 text-right font-mono font-bold tabular",
+                      !b.isOut ? "text-emerald-300" : "text-white"
+                    )}
+                  >
+                    {b.runs}
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.balls}</td>
+                  <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.fours}</td>
+                  <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{b.sixes}</td>
+                  <td
+                    className={cn(
+                      "px-2 py-2.5 text-right font-mono tabular",
+                      b.sr >= 160 ? "text-cyan-300" : "text-slate-300"
+                    )}
+                  >
+                    {b.sr.toFixed(1)}
+                  </td>
+                  <td className="py-2.5 pl-2 text-right font-mono text-[11px] text-violet-300 tabular">
+                    {b.fantasyPts}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {/* Extras & Did Not Bat */}
+      {/* Extras & Partnerships */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/45 px-3.5 py-2.5 text-xs">
         <div className="font-mono text-slate-300 tabular">
           <strong className="text-white">Extras:</strong> {innings.extras.total}{" "}
@@ -94,14 +118,18 @@ function InningsBlock({
         </div>
         {innings.partnerships.length > 0 && (
           <div className="font-mono text-cyan-300 tabular">
-            Partnership: {innings.partnerships[innings.partnerships.length - 1].runs} ({innings.partnerships[innings.partnerships.length - 1].balls}b)
+            {isLive ? "Current Partnership: " : "Final Partnership: "}
+            {innings.partnerships[innings.partnerships.length - 1].runs} (
+            {innings.partnerships[innings.partnerships.length - 1].balls}b)
           </div>
         )}
       </div>
 
       {innings.didNotBat.length > 0 && (
         <div className="text-xs text-slate-400">
-          <span className="font-semibold text-slate-300">Yet to bat: </span>
+          <span className="font-semibold text-slate-300">
+            {isLive ? "Yet to bat: " : "Did not bat: "}
+          </span>
           {innings.didNotBat.join(", ")}
         </div>
       )}
@@ -148,9 +176,9 @@ function InningsBlock({
                 className="cursor-pointer transition hover:bg-white/[0.04]"
               >
                 <td className="py-2.5 pr-3">
-                  <div className="flex items-center gap-1.5 font-medium text-white hover:text-cyan-300 transition">
+                  <div className="flex items-center gap-1.5 font-medium text-white transition hover:text-cyan-300">
                     {bw.name}
-                    {bw.isBowling && (
+                    {isLive && bw.isBowling && (
                       <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" title="Currently bowling" />
                     )}
                   </div>
@@ -158,10 +186,20 @@ function InningsBlock({
                 <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{bw.overs}</td>
                 <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{bw.maidens}</td>
                 <td className="px-2 py-2.5 text-right font-mono text-slate-300 tabular">{bw.runs}</td>
-                <td className={cn("px-2 py-2.5 text-right font-mono font-bold tabular", bw.wickets >= 2 ? "text-emerald-300" : "text-white")}>
+                <td
+                  className={cn(
+                    "px-2 py-2.5 text-right font-mono font-bold tabular",
+                    bw.wickets >= 2 ? "text-emerald-300" : "text-white"
+                  )}
+                >
                   {bw.wickets}
                 </td>
-                <td className={cn("px-2 py-2.5 text-right font-mono tabular", bw.econ <= 8 ? "text-cyan-300" : "text-slate-300")}>
+                <td
+                  className={cn(
+                    "px-2 py-2.5 text-right font-mono tabular",
+                    bw.econ <= 8 ? "text-cyan-300" : "text-slate-300"
+                  )}
+                >
                   {bw.econ.toFixed(2)}
                 </td>
                 <td className="py-2.5 pl-2 text-right font-mono text-slate-400 tabular">{bw.dots}</td>
@@ -177,12 +215,13 @@ function InningsBlock({
 export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProps) {
   const inningsList = match.cricket?.innings ?? [];
   const [viewMode, setViewMode] = useState<"0" | "1" | "both">("0");
+  const isLive = match.status === "LIVE";
 
   if (!match.cricket || inningsList.length === 0) {
     return (
       <div className="liquid-glass rounded-3xl p-6 text-center">
         <Users className="mx-auto mb-2 h-6 w-6 text-slate-400" />
-        <h3 className="font-display text-base font-bold text-white">Pre-Match Squads & Scorecard</h3>
+        <h3 className="font-display text-base font-bold text-white">Pre-Match Squads &amp; Scorecard</h3>
         <p className="mt-1 text-sm text-slate-400">
           Playing XI and ball-by-ball scorecard activate automatically at the toss ({match.meta.venue}).
         </p>
@@ -191,7 +230,10 @@ export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProp
   }
 
   return (
-    <section className="liquid-glass rounded-3xl p-4 sm:p-6" aria-label="Cricket Scorecard">
+    <section
+      className="liquid-glass rounded-3xl p-4 sm:p-6"
+      aria-label={isLive ? "Live Cricket Scorecard" : "Final Match Scorecard"}
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {inningsList.map((inn, idx) => (
@@ -224,14 +266,16 @@ export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProp
           )}
         </div>
 
-        {/* MVP Badge */}
+        {/* MVP / Player of the Match Badge */}
         <button
-          onClick={() => onSelectPlayer(match.cricket!.mvp.name, match.cricket!.mvp.team, "Match MVP")}
+          onClick={() => onSelectPlayer(match.cricket!.mvp.name, match.cricket!.mvp.team, "Player of the Match")}
           className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/12 px-3 py-1 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
         >
           <Award className="h-3.5 w-3.5 text-amber-300" />
-          <span className="font-semibold">MVP:</span> {match.cricket.mvp.name}
-          <span className="hidden font-mono text-[11px] text-amber-300 sm:inline">({match.cricket.mvp.summary})</span>
+          <span className="font-semibold">{isLive ? "MVP:" : "POTM:"}</span> {match.cricket.mvp.name}
+          <span className="hidden font-mono text-[11px] text-amber-300 sm:inline">
+            ({match.cricket.mvp.summary})
+          </span>
         </button>
       </div>
 
@@ -242,6 +286,7 @@ export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProp
                 <InningsBlock
                   innings={inn}
                   bowlingTeamCode={inn.teamCode === match.teamA.code ? match.teamB.code : match.teamA.code}
+                  isLive={isLive}
                   onSelectPlayer={onSelectPlayer}
                 />
               </div>
@@ -252,6 +297,7 @@ export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProp
                 <InningsBlock
                   innings={selected}
                   bowlingTeamCode={selected.teamCode === match.teamA.code ? match.teamB.code : match.teamA.code}
+                  isLive={isLive}
                   onSelectPlayer={onSelectPlayer}
                 />
               );
@@ -259,7 +305,7 @@ export function CricketScorecard({ match, onSelectPlayer }: CricketScorecardProp
       </div>
 
       <p className="mt-4 text-[11px] text-slate-400">
-        Tip: Click any batter or bowler row to inspect their career profile & recent form snapshot.
+        Tip: Click any batter or bowler row to open their 3D jersey profile &amp; monthly/career ball-by-ball records.
       </p>
     </section>
   );

@@ -38,12 +38,19 @@ const toneClasses: Record<string, string> = {
 
 export function CommentaryFeed({ match, nickname, highlightReactions }: CommentaryFeedProps) {
   const [filter, setFilter] = useState<"all" | "key" | "scores">("all");
+  const [overFilter, setOverFilter] = useState<string>("ALL");
   const [comments, setComments] = useState<FanComment[]>([]);
   const [draft, setDraft] = useState("");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [flying, setFlying] = useState<FlyingEmoji[]>([]);
 
+  const isLive = match.status === "LIVE";
+  const isCompleted = match.status === "FT";
   const storageKey = `pp_reactions:${match.id}`;
+
+  useEffect(() => {
+    setOverFilter("ALL");
+  }, [match.id]);
 
   useEffect(() => {
     try {
@@ -100,7 +107,12 @@ export function CommentaryFeed({ match, nickname, highlightReactions }: Commenta
     persist(next, counts);
   };
 
+  const availableOvers = Array.from(
+    new Set(match.commentary.map((c) => c.overNumber).filter((n): n is number => typeof n === "number"))
+  ).sort((a, b) => b - a);
+
   const filtered = match.commentary.filter((c) => {
+    if (overFilter !== "ALL" && String(c.overNumber ?? "") !== overFilter) return false;
     if (filter === "all") return true;
     if (filter === "key") return c.category === "wicket" || c.category === "goal" || c.category === "card";
     return c.category === "boundary" || c.category === "goal";
@@ -133,16 +145,39 @@ export function CommentaryFeed({ match, nickname, highlightReactions }: Commenta
             <div className="flex items-center gap-2">
               <MessageSquareText className="h-4.5 w-4.5 text-emerald-400" />
               <h2 className="font-display text-base font-bold text-white">
-                {match.sport === "cricket" ? "Ball-by-Ball Commentary" : "Live Commentary"}
+                {match.sport === "cricket" ? "Ball-by-Ball Commentary" : "Match Commentary"}
               </h2>
-              {match.status === "LIVE" && (
-                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+              {isLive ? (
+                <span className="rounded-full border border-red-400/40 bg-red-500/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-red-300">
                   Live
+                </span>
+              ) : isCompleted ? (
+                <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-300">
+                  Archive Replay
+                </span>
+              ) : (
+                <span className="rounded-full border border-cyan-400/35 bg-cyan-500/12 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-cyan-200">
+                  Scheduled
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {match.sport === "cricket" && availableOvers.length > 0 && (
+                <select
+                  value={overFilter}
+                  onChange={(e) => setOverFilter(e.target.value)}
+                  aria-label="Filter commentary by over"
+                  className="rounded-full border border-white/12 bg-slate-950/75 px-2.5 py-1 font-mono text-[10px] text-slate-200 outline-none focus:border-cyan-400/60"
+                >
+                  <option value="ALL">All Overs</option>
+                  {availableOvers.map((ov) => (
+                    <option key={ov} value={String(ov)}>
+                      Over {ov}
+                    </option>
+                  ))}
+                </select>
+              )}
               {filters.map((f) => (
                 <button
                   key={f.id}
@@ -231,7 +266,7 @@ export function CommentaryFeed({ match, nickname, highlightReactions }: Commenta
             <div className="flex items-center gap-1.5">
               <Flame className="h-4 w-4 text-amber-400" />
               <h3 className="font-display text-xs font-bold uppercase tracking-wider text-white">
-                Live Reactions
+                {isLive ? "Live Reactions" : isCompleted ? "Fan Reactions" : "Pre-Match Buzz"}
               </h3>
             </div>
             <span className="font-mono text-[10px] text-slate-400">

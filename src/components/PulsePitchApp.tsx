@@ -737,19 +737,31 @@ export function PulsePitchApp() {
 
       {/* Main Content Flow */}
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 pb-32 pt-4 sm:px-6">
-        {/* Honest Live Status Strip (never pretends past matches are live) */}
+        {/* Honest Live vs Archive Mode Banner (Issue #1 & #3: unambiguous separation) */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/55 px-3.5 py-2 text-xs text-slate-300">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Radio className={liveCount > 0 ? "h-3.5 w-3.5 animate-pulse text-red-400" : "h-3.5 w-3.5 text-slate-500"} />
             {liveCount > 0 ? (
               <span>
-                <strong className="text-red-300">{liveCount} real live {liveCount === 1 ? "match" : "matches"}</strong> in progress right now
+                <strong className="text-red-300">{liveCount} live {liveCount === 1 ? "match" : "matches"}</strong> in progress
               </span>
             ) : (
               <span>
-                <strong className="text-white">No live matches right now</strong> — showing verified recent results &amp; upcoming fixtures (no fake live games)
+                <strong className="text-white">No live matches right now</strong>
               </span>
             )}
+            <span className="text-slate-600">•</span>
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                activeMatch.status === "LIVE"
+                  ? "border-red-400/40 bg-red-500/15 text-red-200"
+                  : activeMatch.status === "UPCOMING"
+                    ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"
+                    : "border-white/15 bg-white/[0.06] text-slate-200"
+              }`}
+            >
+              Viewing: {activeMatch.status === "LIVE" ? "Live Match" : activeMatch.status === "UPCOMING" ? "Upcoming Fixture" : "Completed Archive"}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
             <button

@@ -363,10 +363,16 @@ export function groupCricketSeries(items: CricsheetIndexItem[]): CricketSeriesSu
 }
 
 /**
- * Strips the internal `_hay` index field before serializing to clients.
+ * Strips internal `_hay` and `_gender` index fields from both the series and every nested match before serializing to clients.
  */
 export function serializeSeries(s: CricketSeriesSummary): Omit<CricketSeriesSummary, "_hay"> {
-  const { _hay, ...rest } = s;
+  const { _hay, matches, ...rest } = s;
   void _hay;
-  return rest;
+  const cleanMatches = matches.map((m) => {
+    const copy = { ...(m as SeriesMatchItem & { _hay?: string; _gender?: string }) };
+    delete copy._hay;
+    delete copy._gender;
+    return copy;
+  });
+  return { ...rest, matches: cleanMatches };
 }
